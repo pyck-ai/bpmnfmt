@@ -25,7 +25,7 @@ func (cl *compLayout) prepareBands() {
 		for _, id := range row {
 			n := cl.node(id)
 			if (n.Kind.IsEvent() || n.Kind.IsGateway()) && strings.TrimSpace(n.Name) != "" {
-				_, h := textmetrics.Box(n.Name, ExtLabelWrap)
+				_, h := textmetrics.ExternalBox(n.Name)
 				if h+LabelGap > max {
 					max = h + LabelGap
 				}
@@ -130,6 +130,10 @@ func (cl *compLayout) materializeY() {
 		rowH[r] = h
 	}
 
+	// A lane that a line drops onto straight out of the row above, or
+	// rises off straight into the row below, sits at least MinRun from that
+	// row, so the line makes a visible run before it turns.
+	needAbove, needBelow := cl.laneTouches(rowH)
 	y := cl.proseH
 	for r := 0; r < nRows; r++ {
 		labelAbove := 0.0
@@ -137,11 +141,18 @@ func (cl *compLayout) materializeY() {
 			labelAbove = cl.labelH[r-1]
 		}
 		zone := cl.laneZoneH(r)
-		top := y + labelAbove + 4 + zone + cl.annBandH[r] + 4
+		above, below := labelAbove+4, cl.annBandH[r]+4
+		if zone > 0 && above+LanePad < needAbove[r] {
+			above = needAbove[r] - LanePad
+		}
+		if zone > 0 && below+LanePad < needBelow[r] {
+			below = needBelow[r] - LanePad
+		}
+		top := y + above + zone + below
 		if top-y < MinGapH {
 			top = y + MinGapH
 		}
-		cl.gapTop[r] = top - 4 - cl.annBandH[r] - zone
+		cl.gapTop[r] = top - below - zone
 		cl.rowCY[r] = top + rowH[r]/2
 		y = top + rowH[r]
 	}
@@ -149,7 +160,11 @@ func (cl *compLayout) materializeY() {
 	if nRows > 0 {
 		last = cl.labelH[nRows-1]
 	}
-	cl.gapTop[nRows] = y + last + 4
+	above := last + 4
+	if above+LanePad < needAbove[nRows] {
+		above = needAbove[nRows] - LanePad
+	}
+	cl.gapTop[nRows] = y + above
 
 	for _, n := range cl.c.Nodes {
 		w, h := cl.sizeOf(n.ID)
@@ -160,6 +175,47 @@ func (cl *compLayout) materializeY() {
 			H: h,
 		}
 	}
+}
+
+// laneTouches returns, per gap, how far its lanes must stay from the edge
+// of the row band above (needAbove) and below (needBelow): a lane carrying
+// a line that leaves or enters a node of the adjacent row through the face
+// towards the gap sits MinRun from that node, whose shape may be inset in
+// its row band.
+func (cl *compLayout) laneTouches(rowH []float64) (needAbove, needBelow []float64) {
+	needAbove = make([]float64, len(cl.rows)+1)
+	needBelow = make([]float64, len(cl.rows)+1)
+	mark := func(d *docking, node string, gap int) {
+		row := cl.rowOf[node]
+		if d == nil || gap < 0 || gap > len(cl.rows) {
+			return
+		}
+		need := MinRun - (rowH[row]-cl.height(node))/2
+		switch {
+		case d.side == sBottom && gap == row+1:
+			needAbove[gap] = math.Max(needAbove[gap], need)
+		case d.side == sTop && gap == row:
+			needBelow[gap] = math.Max(needBelow[gap], need)
+		}
+	}
+	for _, pl := range cl.plans {
+		first, firstGap := pl.seg1, pl.g1
+		if first == nil {
+			first, firstGap = pl.seg2, pl.g2
+		}
+		lastSeg, lastGap := pl.seg2, pl.g2
+		if lastSeg == nil {
+			lastSeg, lastGap = pl.seg1, pl.g1
+		}
+		// A lane of zero length is no turn: the line runs straight through.
+		if first != nil && first.hi()-first.lo() > 0.5 {
+			mark(pl.exit, pl.src, firstGap)
+		}
+		if lastSeg != nil && lastSeg.hi()-lastSeg.lo() > 0.5 {
+			mark(pl.entry, pl.dst, lastGap)
+		}
+	}
+	return needAbove, needBelow
 }
 
 // laneY places lane 0 (the widest segment) at the bottom of the gap,

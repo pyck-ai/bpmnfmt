@@ -6,6 +6,7 @@ import (
 	"math"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/pyck-ai/bpmnfmt/internal/graph"
@@ -44,6 +45,7 @@ var fixtureNames = []string{
 	// split-last-in-chain guards the rule-D cycle fallback: a regression
 	// there surfaces as a hard "forward flows contain a cycle" error.
 	"split-last-in-chain.bpmn",
+	"book-goods.bpmn",
 }
 
 // fixtureOpts holds the formatting options a fixture is exercised with.
@@ -68,10 +70,21 @@ func fixture(t *testing.T, name string) *model.File {
 	return f
 }
 
-// maxCrossings: budget for FORBIDDEN crossings (pairs not involving a
-// way-back edge; crossings on way-back lines are allowed by design). Zero
-// everywhere.
-var maxCrossings = map[string]int{}
+// maxCrossings: budget for crossings between pairs not involving a way-back
+// edge. Zero everywhere except where a fixture has no crossing-free layout.
+var maxCrossings = map[string]int{
+	// The done exit of Announcement chosen? crosses the trunk that Next
+	// item scanned? sends its limit and announcement-closed exits down.
+	"book-goods.bpmn": 2,
+}
+
+// maxAllCrossings: budget for every crossing, way-back lines included. The
+// values are the counts measured when the count was introduced; a fixture
+// may only get better.
+var maxAllCrossings = map[string]int{
+	"return-bundle-merge.bpmn": 1,
+	"book-goods.bpmn":          12,
+}
 
 func TestFormatFixtures(t *testing.T) {
 	for _, name := range fixtureNames {
@@ -108,6 +121,9 @@ func TestFormatFixtures(t *testing.T) {
 			}
 			if got, allowed := layout.CountCrossings(p, lay), maxCrossings[name]; got > allowed {
 				t.Errorf("forbidden crossings = %d, allowed %d", got, allowed)
+			}
+			if got, allowed := layout.CountAllCrossings(p, lay), maxAllCrossings[name]; got > allowed {
+				t.Errorf("crossings including way-back lines = %d, allowed %d", got, allowed)
 			}
 
 			// 4. Completeness: no missing/orphaned DI findings on the output.
@@ -647,26 +663,25 @@ func TestRejoinRiserDepth(t *testing.T) {
 	}
 }
 
-// TestRiserDepthBlocked: rule M4, the half rule N1b did not swallow. A
-// rejoin whose target-column riser is blocked by a shape cannot lie on the
-// bundle's line, so it keeps its own riser and its own arrowhead — and then
-// the depth rank is what decides where that riser stands.
+// TestRiserDepthBlocked: rules M4, 7 and 9. A rejoin whose target-column
+// riser is blocked by a shape steps aside by its depth rank, rises there,
+// and turns into the target's centre column close to the face, so the face
+// still receives one arrowhead at its centre.
 //
 // Here a dead-end branch parks an end event in Settle's own column on the
 // tier BETWEEN the two rejoins: the shallow one turns up above it and is
 // unaffected, the deep one would have to pass straight through it. The deep
 // rejoin must step RIGHT, never left, or its riser would cut the shallow
-// one's horizontal approach. Its rank is what buys it the slot far enough
-// out to clear the blocker: every offset a rank-0 rejoin may try still ends
-// inside the blocker's clearance.
+// one's horizontal approach; its rank buys it the slot far enough out to
+// clear the blocker. It then turns in on the shallow one's own line.
 func TestRiserDepthBlocked(t *testing.T) {
 	_, _, lay := layoutOf(t, "riser-depth-blocked.bpmn")
 	settle := lay.Shapes["Task_Settle"]
 
 	shallow := lay.Edges["Flow_shallow_join"] // rejoins from the upper tier
 	deep := lay.Edges["Flow_deep_join"]       // rejoins from the lower tier
-	if len(shallow) != 3 || len(deep) != 3 {
-		t.Fatalf("both rejoins should be 3-point right-then-up elbows, got %v / %v", shallow, deep)
+	if len(shallow) != 3 || len(deep) != 5 {
+		t.Fatalf("want a 3-point elbow and a 5-point step-aside, got %v / %v", shallow, deep)
 	}
 	if shallow[0].Y >= deep[0].Y {
 		t.Fatalf("Flow_deep_join's row (y=%.0f) must lie below Flow_shallow_join's (y=%.0f)",
@@ -686,42 +701,31 @@ func TestRiserDepthBlocked(t *testing.T) {
 			blocker.CY(), shallow[0].Y, deep[0].Y)
 	}
 
-	// The shallow rejoin is unobstructed, so it turns up in Settle's own
-	// column exactly as rule L1 wants.
+	// The shallow rejoin is unobstructed: it turns up in Settle's own column.
 	if math.Abs(shallow[1].X-settle.CX()) > 0.5 {
 		t.Errorf("Flow_shallow_join must turn up in Settle's own column (x=%.0f, cx=%.0f)",
 			shallow[1].X, settle.CX())
 	}
-	// The deep one steps right — past the blocker, not around its left.
-	if deep[1].X <= shallow[1].X {
-		t.Errorf("the deeper rejoin must turn up right of the shallower: got x=%.0f vs %.0f",
-			deep[1].X, shallow[1].X)
-	}
-	if deep[1].X < blocker.Right() {
-		t.Errorf("Flow_deep_join's riser (x=%.0f) must clear the blocker (right=%.0f)",
+	// The deep one rises right of the blocker, never around its left.
+	if deep[1].X <= settle.CX() || deep[1].X < blocker.Right() {
+		t.Errorf("Flow_deep_join's riser (x=%.0f) must clear the blocker (right=%.0f) on its right",
 			deep[1].X, blocker.Right())
 	}
+	// It turns into the centre column on the shallow one's line, above the
+	// blocker.
+	if math.Abs(deep[2].Y-shallow[1].Y) > 0.5 || math.Abs(deep[3].X-settle.CX()) > 0.5 {
+		t.Errorf("Flow_deep_join must turn in on Flow_shallow_join's line at y=%.0f: %v", shallow[1].Y, deep)
+	}
 
-	// Two risers, two arrowheads, both on Settle's bottom face.
-	for _, e := range []struct {
-		id  string
-		pts []layout.Point
-	}{{"Flow_shallow_join", shallow}, {"Flow_deep_join", deep}} {
-		last := e.pts[2]
-		if math.Abs(last.Y-settle.Bottom()) > 0.5 {
-			t.Errorf("%s must land on Settle's bottom face (y=%.0f, want %.0f)",
-				e.id, last.Y, settle.Bottom())
-		}
-		if d := math.Abs(last.X - settle.CX()); d > settle.W/2-4+0.5 {
-			t.Errorf("%s lands %.0fpx off Settle's center, past its bottom face", e.id, d)
-		}
-		if owner := lay.Merged[e.id]; owner != "" {
-			t.Errorf("%s must keep its own riser, got merged into %q", e.id, owner)
+	// One arrowhead, at the centre of Settle's bottom face.
+	want := layout.Point{X: settle.CX(), Y: settle.Bottom()}
+	for _, pts := range [][]layout.Point{shallow, deep} {
+		if last := pts[len(pts)-1]; math.Abs(last.X-want.X) > 0.5 || math.Abs(last.Y-want.Y) > 0.5 {
+			t.Errorf("the bundle must land on Settle's bottom centre %v, got %v", want, last)
 		}
 	}
-	if math.Abs(shallow[2].X-deep[2].X) < 0.5 {
-		t.Errorf("the two rejoins must carry separate arrowheads, both land at x=%.0f",
-			shallow[2].X)
+	if lay.Merged["Flow_shallow_join"] != "Flow_deep_join" {
+		t.Errorf("Flow_shallow_join should be declared merged into Flow_deep_join, got %v", lay.Merged)
 	}
 }
 
@@ -1514,25 +1518,29 @@ func TestTourExecutionAcceptance(t *testing.T) {
 		t.Errorf("pick loop should sink into its target (%v -> %v)", prev, last)
 	}
 
-	// The lifted body's return takes the same sky: out of the tail's left
-	// face, back along its own row, one drop into the target's top — onto
-	// the very point the pick loop ends on, so the two read as one arrow
-	// (rule 9) rather than two lines landing side by side.
+	// The lifted body's return takes the same sky: out of the tail's
+	// bottom, onto the pick loop's own lane, back along it and down into
+	// the target's top on the very point the pick loop ends on, so the two
+	// read as one line and one arrow (rule 9) rather than two lines side
+	// by side.
 	ret := lay.Edges["Flow_insert_to_src"]
-	if len(ret) != 3 {
-		t.Fatalf("Flow_insert_to_src should be a 3-point left-then-down elbow, got %v", ret)
+	if len(ret) != 4 {
+		t.Fatalf("Flow_insert_to_src should drop onto the lane, run back and sink: got %v", ret)
 	}
 	tail := lay.Shapes["Activity_insert_shortfall"]
-	if ret[0].X != tail.X || ret[0].Y != tail.CY() {
-		t.Errorf("Flow_insert_to_src must leave the tail's left face (got %v, want %.0f,%.0f)",
-			ret[0], tail.X, tail.CY())
+	if ret[0].X != tail.CX() || ret[0].Y != tail.Bottom() {
+		t.Errorf("Flow_insert_to_src must leave the tail's bottom centre (got %v, want %.0f,%.0f)",
+			ret[0], tail.CX(), tail.Bottom())
 	}
-	if last := ret[2]; last.X != tgt.CX() || last.Y != tgt.Y {
+	if ret[1].Y != line[0].Y || ret[2].Y != line[0].Y {
+		t.Errorf("Flow_insert_to_src must run on the pick loop's lane (y=%.0f): %v", line[0].Y, ret)
+	}
+	if last := ret[3]; last.X != tgt.CX() || last.Y != tgt.Y {
 		t.Errorf("Flow_insert_to_src must sink into the target's top (got %v, want %.0f,%.0f)",
 			last, tgt.CX(), tgt.Y)
 	}
-	if ret[2] != loop[len(loop)-1] {
-		t.Errorf("both returns should end on one arrow (%v vs %v)", ret[2], loop[len(loop)-1])
+	if ret[3] != loop[len(loop)-1] {
+		t.Errorf("both returns should end on one arrow (%v vs %v)", ret[3], loop[len(loop)-1])
 	}
 
 	// Rule L2: the shortage rejoin owns one column for the rows it crosses
@@ -1556,5 +1564,414 @@ func TestTourExecutionAcceptance(t *testing.T) {
 	if n := len(rejoin); n >= 2 && math.Abs(rejoin[n-1].X-rejoin[n-2].X) > 0.5 {
 		t.Errorf("Flow_0rm1m90 should approach the gateway straight (%v -> %v)",
 			rejoin[n-2], rejoin[n-1])
+	}
+}
+
+// faceOf names the face of its target a route enters, read off its final
+// run: a rise enters the bottom, a drop the top, a run to the right the
+// left side and a run to the left the right side.
+func faceOf(pts []layout.Point) string {
+	a, b := pts[len(pts)-2], pts[len(pts)-1]
+	switch {
+	case math.Abs(a.X-b.X) < 0.5 && b.Y < a.Y:
+		return "bottom"
+	case math.Abs(a.X-b.X) < 0.5:
+		return "top"
+	case b.X > a.X:
+		return "left"
+	}
+	return "right"
+}
+
+// leaveFace names the face of its source a route leaves, read off its
+// first run.
+func leaveFace(pts []layout.Point) string {
+	a, b := pts[0], pts[1]
+	switch {
+	case math.Abs(a.X-b.X) < 0.5 && b.Y > a.Y:
+		return "bottom"
+	case math.Abs(a.X-b.X) < 0.5:
+		return "top"
+	case b.X > a.X:
+		return "right"
+	}
+	return "left"
+}
+
+// faceCentre is the centre of one side of a shape: a rectangle's side
+// midpoint, a circle's top, bottom, left or right point, a diamond's vertex.
+func faceCentre(r layout.Rect, face string) layout.Point {
+	switch face {
+	case "top":
+		return layout.Point{X: r.CX(), Y: r.Y}
+	case "bottom":
+		return layout.Point{X: r.CX(), Y: r.Bottom()}
+	case "left":
+		return layout.Point{X: r.X, Y: r.CY()}
+	}
+	return layout.Point{X: r.Right(), Y: r.CY()}
+}
+
+func near(a, b layout.Point) bool { return math.Abs(a.X-b.X) < 0.5 && math.Abs(a.Y-b.Y) < 0.5 }
+
+// faceUse lists the flows entering and leaving one "node/face".
+type faceUse struct{ in, out []string }
+
+func faceUses(p *model.Process, lay *layout.Result) map[string]*faceUse {
+	out := map[string]*faceUse{}
+	get := func(k string) *faceUse {
+		if out[k] == nil {
+			out[k] = &faceUse{}
+		}
+		return out[k]
+	}
+	scopes := []*model.Process{p}
+	for _, n := range p.Nodes {
+		if n.Sub != nil {
+			scopes = append(scopes, n.Sub)
+		}
+	}
+	for _, sc := range scopes {
+		for _, fl := range sc.Flows {
+			pts := lay.Edges[fl.ID]
+			if len(pts) < 2 {
+				continue
+			}
+			u := get(fl.TargetRef + "/" + faceOf(pts))
+			u.in = append(u.in, fl.ID)
+			u = get(fl.SourceRef + "/" + leaveFace(pts))
+			u.out = append(u.out, fl.ID)
+		}
+	}
+	return out
+}
+
+// stubbed reports a route that leaves its source over a short stub and then
+// jogs sideways to continue in the same direction beside the trunk, instead
+// of leaving on the trunk itself.
+func stubbed(pts []layout.Point) bool {
+	if len(pts) < 4 {
+		return false
+	}
+	p0, p1, p2, p3 := pts[0], pts[1], pts[2], pts[3]
+	if math.Abs(p1.X-p0.X)+math.Abs(p1.Y-p0.Y) > layout.StubLen+0.5 {
+		return false
+	}
+	return (p1.X-p0.X)*(p3.X-p2.X)+(p1.Y-p0.Y)*(p3.Y-p2.Y) > 0
+}
+
+// conflictFaces lists, per fixture, the faces that carry both incoming and
+// outgoing lines. Such a face cannot give both the centre: the outgoing
+// trunk keeps it and the arrivals land on one point beside it. Listed so a
+// new one fails instead of being exempted silently.
+var conflictFaces = map[string]map[string]bool{
+	// The sky arc into G_B's top meets the review branch rising out of it.
+	"sky-over-the-spine.bpmn": {"G_B/top": true},
+}
+
+// TestFacesMeetAtCentre: rules 7 and 9 over every fixture. Every face a
+// line enters receives one arrowhead, at its centre; every line leaving a
+// face leaves from its centre on one trunk, without a stub jogging beside
+// it.
+func TestFacesMeetAtCentre(t *testing.T) {
+	for _, name := range fixtureNames {
+		t.Run(name, func(t *testing.T) {
+			p, _, lay := layoutOf(t, name)
+			uses := faceUses(p, lay)
+			keys := make([]string, 0, len(uses))
+			for k := range uses {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				u := uses[k]
+				node, face := k[:strings.LastIndex(k, "/")], k[strings.LastIndex(k, "/")+1:]
+				c := faceCentre(lay.Shapes[node], face)
+				conflict := len(u.in) > 0 && len(u.out) > 0
+				if conflict != conflictFaces[name][k] {
+					t.Errorf("%s: carries in %v and out %v; conflict listed = %v",
+						k, u.in, u.out, conflictFaces[name][k])
+				}
+				var ends []layout.Point
+				for _, id := range u.in {
+					pts := lay.Edges[id]
+					end, seen := pts[len(pts)-1], false
+					for _, e := range ends {
+						seen = seen || near(e, end)
+					}
+					if !seen {
+						ends = append(ends, end)
+					}
+					if !conflict && !near(end, c) {
+						t.Errorf("%s: %s arrives at %v, not at the centre %v", k, id, end, c)
+					}
+				}
+				if len(ends) > 1 {
+					t.Errorf("%s receives %d arrowheads %v, want 1", k, len(ends), ends)
+				}
+				for _, id := range u.out {
+					pts := lay.Edges[id]
+					if !near(pts[0], c) {
+						t.Errorf("%s: %s leaves at %v, not at the centre %v", k, id, pts[0], c)
+					}
+					if stubbed(pts) {
+						t.Errorf("%s: %s leaves beside the trunk: %v", k, id, pts[:4])
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestBundleSharesOneLane: rule 9. Lines ending in one arrowhead run on ONE
+// line wherever they share a gap between two rows: two members' horizontal
+// runs that overlap in x lie on the same y unless a row of shapes lies
+// between them. (A run along a row's own centre line, such as a rejoin
+// leaving its tail to the right, is on that row, not in a gap.)
+func TestBundleSharesOneLane(t *testing.T) {
+	for _, name := range fixtureNames {
+		t.Run(name, func(t *testing.T) {
+			p, _, lay := layoutOf(t, name)
+			uses := faceUses(p, lay)
+			for k, u := range uses {
+				for i, a := range u.in {
+					for _, b := range u.in[i+1:] {
+						if s := parallelRuns(lay, lay.Edges[a], lay.Edges[b]); s != "" {
+							t.Errorf("%s: %s and %s run apart: %s", k, a, b, s)
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
+// sharedTipExceptions lists, per fixture, the gateway tips where two or
+// more outgoing flows still share one trunk although another tip is free,
+// with the reason. Anything not listed fails.
+var sharedTipExceptions = map[string]map[string]string{
+	"below-stack-order.bpmn": {"Gateway_FiveWaySplit/bottom": "rule 4: with four or more flows every alternate hangs below"},
+	"split-four-below.bpmn":  {"Gateway_FourWaySplit/bottom": "rule 4: with four or more flows every alternate hangs below"},
+	"corridor-row-ranges.bpmn": {"G_Mid/bottom": "both flows go to the row below; " +
+		"leaving through the top would cross the spine"},
+	"lift-only-terminal.bpmn": {"G_Split/bottom": "rule 4: both alternates re-merge, so both hang below; " +
+		"leaving through the top would cross the spine"},
+	"rejoin-right-then-up.bpmn": {"G_Split/bottom": "rule 4: both alternates re-merge, so both hang below; " +
+		"leaving through the top would cross the spine"},
+	"rejoin-riser-depth.bpmn": {"G_Split/bottom": "rule 4: both alternates re-merge, so both hang below; " +
+		"leaving through the top would cross the spine"},
+	"riser-depth-blocked.bpmn": {"G_A/bottom": "both alternates hang below (rule 4); " +
+		"leaving through the top would cross the spine"},
+	"book-goods.bpmn": {"Gw_Scan/bottom": "done and limit go to rows below; the announcement-closed arc " +
+		"cannot arch over the row because Hand Pallet Booking sits there (rule 6)"},
+}
+
+// TestOwnTipPerAnswer: rule 7. The outgoing flows of a gateway leave
+// through different tips while a tip is free; where they still share one,
+// the fixture says why.
+func TestOwnTipPerAnswer(t *testing.T) {
+	for _, name := range fixtureNames {
+		t.Run(name, func(t *testing.T) {
+			p, _, lay := layoutOf(t, name)
+			uses := faceUses(p, lay)
+			for _, n := range p.Nodes {
+				if !n.Kind.IsGateway() {
+					continue
+				}
+				free := false
+				for _, face := range []string{"top", "bottom", "left", "right"} {
+					if u := uses[n.ID+"/"+face]; u == nil || len(u.in)+len(u.out) == 0 {
+						free = true
+					}
+				}
+				for _, face := range []string{"top", "bottom", "left", "right"} {
+					k := n.ID + "/" + face
+					u := uses[k]
+					shared := free && u != nil && len(u.out) > 1
+					reason, listed := sharedTipExceptions[name][k]
+					switch {
+					case shared && !listed:
+						t.Errorf("%s: %v share one tip while another is free", k, u.out)
+					case !shared && listed:
+						t.Errorf("%s: listed in sharedTipExceptions (%s) but no longer shared", k, reason)
+					}
+				}
+			}
+		})
+	}
+}
+
+// parallelRuns describes two horizontal runs of a and b that overlap in x
+// at different y in one gap — no shape reaches into the band between them —
+// or returns "".
+func parallelRuns(lay *layout.Result, a, b []layout.Point) string {
+	for i := 0; i+1 < len(a); i++ {
+		if math.Abs(a[i].Y-a[i+1].Y) > 0.5 {
+			continue
+		}
+		for j := 0; j+1 < len(b); j++ {
+			if math.Abs(b[j].Y-b[j+1].Y) > 0.5 || math.Abs(a[i].Y-b[j].Y) < 0.5 {
+				continue
+			}
+			lo := math.Max(math.Min(a[i].X, a[i+1].X), math.Min(b[j].X, b[j+1].X))
+			hi := math.Min(math.Max(a[i].X, a[i+1].X), math.Max(b[j].X, b[j+1].X))
+			if hi-lo <= 0.5 {
+				continue
+			}
+			y1, y2 := math.Min(a[i].Y, b[j].Y), math.Max(a[i].Y, b[j].Y)
+			between := false
+			for _, r := range lay.Shapes {
+				if r.Y < y2 && r.Bottom() > y1 {
+					between = true
+					break
+				}
+			}
+			if !between {
+				return fmt.Sprintf("y=%.0f and y=%.0f over x %.0f..%.0f", a[i].Y, b[j].Y, lo, hi)
+			}
+		}
+	}
+	return ""
+}
+
+// TestBookGoods guards the 221 book-goods workflow. The cart returns and
+// the forward "yes" of Announcement chosen? enter Scan Item's bottom as one
+// arrow at its centre even though a gateway stands under Scan Item's
+// centre: the returns share one lane, rise midway between two columns and
+// turn into the centre column under Scan Item. Next item scanned? sends its three
+// bottom exits down one trunk. No detour line runs around the left of the
+// diagram or cuts the drop into or the rise out of either Photograph Damage
+// task (rule 6).
+func TestBookGoods(t *testing.T) {
+	p, _, lay := layoutOf(t, "book-goods.bpmn")
+	uses := faceUses(p, lay)
+
+	for _, c := range []struct {
+		face  string
+		flows []string
+	}{
+		{"Task_ScanItem/bottom", []string{
+			"Flow_cart_booked", "Flow_cartretry_ok", "Flow_carthand_next", "Flow_announcement_chosen",
+			"Flow_retry_ok",
+		}},
+		{"Task_ScanItem/top", []string{
+			"Flow_unknown", "Flow_not_released", "Flow_cancel", "Flow_booked", "Flow_hand_next",
+		}},
+		{"End_AnnouncementClosed/bottom", []string{"Flow_closed_done", "Flow_cartresolve_end"}},
+	} {
+		node, face := c.face[:strings.Index(c.face, "/")], c.face[strings.Index(c.face, "/")+1:]
+		centre := faceCentre(lay.Shapes[node], face)
+		sort.Strings(c.flows)
+		got := append([]string{}, uses[c.face].in...)
+		sort.Strings(got)
+		if fmt.Sprint(got) != fmt.Sprint(c.flows) {
+			t.Errorf("%s receives %v, want %v", c.face, got, c.flows)
+		}
+		for _, id := range c.flows {
+			pts := lay.Edges[id]
+			if end := pts[len(pts)-1]; !near(end, centre) {
+				t.Errorf("%s ends at %v, not at %s's centre %v", id, end, c.face, centre)
+			}
+		}
+	}
+
+	// "no" and "yes" of Pallet booked on retry? leave through different
+	// tips: no up to Hand Pallet Booking, yes down onto the bottom bundle.
+	retry := lay.Shapes["Gw_Retry"]
+	if h, y := lay.Edges["Flow_handed"], lay.Edges["Flow_retry_ok"]; !near(h[0], faceCentre(retry, "top")) ||
+		!near(y[0], faceCentre(retry, "bottom")) {
+		t.Errorf("Flow_handed must leave Gw_Retry's top tip and Flow_retry_ok its bottom tip: %v / %v", h[:2], y[:2])
+	}
+
+	// The three cart returns run on one lane, and so does the retry "yes".
+	laneY := func(pts []layout.Point) float64 {
+		best, y := 0.0, 0.0
+		for i := 0; i+1 < len(pts); i++ {
+			if w := math.Abs(pts[i+1].X - pts[i].X); math.Abs(pts[i].Y-pts[i+1].Y) < 0.5 && w > best {
+				best, y = w, pts[i].Y
+			}
+		}
+		return y
+	}
+	lane := laneY(lay.Edges["Flow_cart_booked"])
+	for _, id := range []string{"Flow_cartretry_ok", "Flow_carthand_next", "Flow_retry_ok"} {
+		if y := laneY(lay.Edges[id]); math.Abs(y-lane) > 0.5 {
+			t.Errorf("%s runs at y=%.0f, Flow_cart_booked at y=%.0f: one bundle, one lane", id, y, lane)
+		}
+	}
+
+	// The cart returns rise midway between Scan Item's column and the next
+	// one, well clear of Announcement chosen? instead of hugging its tip,
+	// and turn into Scan Item's centre column under Scan Item.
+	scan, chosen := lay.Shapes["Task_ScanItem"], lay.Shapes["Gw_Chosen"]
+	for _, id := range []string{"Flow_cart_booked", "Flow_cartretry_ok", "Flow_carthand_next"} {
+		pts := lay.Edges[id]
+		riser := pts[len(pts)-4]
+		if math.Abs(riser.X-(scan.CX()+layout.ColPitch/2)) > 0.5 {
+			t.Errorf("%s rises at x=%.0f, want midway between columns at %.0f", id, riser.X, scan.CX()+layout.ColPitch/2)
+		}
+		if turn := pts[len(pts)-2]; turn.Y >= chosen.Y || math.Abs(turn.X-scan.CX()) > 0.5 {
+			t.Errorf("%s must turn into Scan Item's column above Announcement chosen? (%v)", id, turn)
+		}
+	}
+
+	// Hand Pallet Booking's return drops a visible run onto the shared
+	// line into Scan Item's top.
+	hand := lay.Edges["Flow_hand_next"]
+	if l := hand[1].Y - hand[0].Y; l < layout.MinRun || hand[1].Y != lay.Edges["Flow_booked"][1].Y {
+		t.Errorf("Flow_hand_next must drop %.0fpx or more onto the shared line: %v", layout.MinRun, hand)
+	}
+
+	// Next item scanned? sends done, limit and closed down one trunk from
+	// its bottom vertex.
+	gw := lay.Shapes["Gw_Scan"]
+	vertex := faceCentre(gw, "bottom")
+	exits := append([]string{}, uses["Gw_Scan/bottom"].out...)
+	sort.Strings(exits)
+	if fmt.Sprint(exits) != "[Flow_closed_done Flow_done Flow_limit]" {
+		t.Errorf("Gw_Scan's bottom carries %v", exits)
+	}
+	for _, id := range exits {
+		pts := lay.Edges[id]
+		if !near(pts[0], vertex) || math.Abs(pts[1].X-vertex.X) > 0.5 || stubbed(pts) {
+			t.Errorf("%s must leave Gw_Scan's bottom vertex %v straight down the trunk: %v", id, vertex, pts)
+		}
+		// Its label sits beside the run it turns onto, not stacked at the
+		// gateway.
+		l, run := lay.EdgeLabels[id], [2]layout.Point{pts[1], pts[2]}
+		if l.Bottom() > run[0].Y || run[0].Y-l.Bottom() > 10 || l.X < run[0].X || l.X > run[1].X {
+			t.Errorf("%s's label %v must sit above its own run %v", id, l, run)
+		}
+	}
+
+	assertNoMarginRoute(t, p, lay)
+
+	cross := func(a1, a2, b1, b2 layout.Point) bool {
+		if math.Abs(a1.Y-a2.Y) >= 0.5 {
+			a1, a2, b1, b2 = b1, b2, a1, a2 // a horizontal, b vertical
+		}
+		if math.Abs(a1.Y-a2.Y) >= 0.5 || math.Abs(b1.X-b2.X) >= 0.5 {
+			return false
+		}
+		return b1.X > math.Min(a1.X, a2.X)+0.5 && b1.X < math.Max(a1.X, a2.X)-0.5 &&
+			a1.Y > math.Min(b1.Y, b2.Y)+0.5 && a1.Y < math.Max(b1.Y, b2.Y)-0.5
+	}
+	for _, id := range []string{
+		"Flow_pallet_damaged", "Flow_pallet_photographed", "Flow_cart_damaged", "Flow_cart_photographed",
+	} {
+		pa := lay.Edges[id]
+		for _, fl := range p.Flows {
+			if fl.ID == id {
+				continue
+			}
+			pb := lay.Edges[fl.ID]
+			for i := 0; i+1 < len(pa); i++ {
+				for j := 0; j+1 < len(pb); j++ {
+					if cross(pa[i], pa[i+1], pb[j], pb[j+1]) {
+						t.Errorf("%s crosses %s", fl.ID, id)
+					}
+				}
+			}
+		}
 	}
 }

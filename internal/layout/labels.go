@@ -17,7 +17,7 @@ func (cl *compLayout) placeLabels() {
 		if (!n.Kind.IsEvent() && !n.Kind.IsGateway()) || strings.TrimSpace(n.Name) == "" {
 			continue
 		}
-		w, h := textmetrics.Box(n.Name, ExtLabelWrap)
+		w, h := textmetrics.ExternalBox(n.Name)
 		sh := cl.shape(n.ID)
 		bottomBusy := len(cl.sides[sideKey{n.ID, sBottom}]) > 0
 		topBusy := len(cl.sides[sideKey{n.ID, sTop}]) > 0
@@ -40,10 +40,13 @@ func (cl *compLayout) placeLabels() {
 		default:
 			order = []Rect{below, above, belowRight, aboveLeft}
 		}
-		cl.res.Labels[n.ID] = cl.bestRect(order, segs, n.ID)
+		cl.res.Labels[n.ID] = cl.bestRect(order, segs, n.ID, SlotStep)
 	}
 
-	// Flow labels.
+	// Flow labels: beside the start of their own flow, clear of every line
+	// (rule 13). A flow leaving on a trunk it shares with others starts
+	// where it splits off: its label goes beside the run it turns onto, so
+	// the answers on one trunk do not stack up at the gateway.
 	for _, fl := range cl.componentFlows() {
 		if strings.TrimSpace(fl.Name) == "" {
 			continue
@@ -52,38 +55,85 @@ func (cl *compLayout) placeLabels() {
 		if len(pts) < 2 {
 			continue
 		}
-		w, h := textmetrics.Box(fl.Name, FlowLabelWrap)
-		p0, p1 := pts[0], pts[1]
-		var r Rect
-		switch {
-		case sameY(p0, p1) && p1.X > p0.X: // rightwards
-			r = Rect{p0.X + 8, p0.Y - h - 5, w, h}
-		case sameY(p0, p1): // leftwards
-			r = Rect{p0.X - 8 - w, p0.Y - h - 5, w, h}
-		case p1.Y > p0.Y: // downwards
-			r = Rect{p0.X + 8, p0.Y + 5, w, h}
-		default: // upwards
-			r = Rect{p0.X + 8, p0.Y - h - 5, w, h}
+		w, h := textmetrics.ExternalBox(fl.Name)
+		from := 0
+		if len(pts) > 2 && cl.onSharedTrunk(fl.ID, fl.SourceRef, pts) {
+			from = 1
 		}
-		// Nudge along the segment until free.
-		dx, dy := 0.0, 0.0
-		if sameY(p0, p1) {
-			dx = 14
-			if p1.X < p0.X {
-				dx = -14
-			}
-		} else {
-			dy = 14
-			if p1.Y < p0.Y {
-				dy = -14
-			}
-		}
-		for try := 0; try < 6 && cl.collisionCount(r, nil, "") > 0; try++ {
-			r.X += dx
-			r.Y += dy
-		}
-		cl.res.EdgeLabels[fl.ID] = r
+		cl.res.EdgeLabels[fl.ID] = cl.flowLabelRect(pts, from, w, h, segs)
 	}
+}
+
+// onSharedTrunk reports whether the first run of route pts lies on the
+// first run of another flow leaving the same source.
+func (cl *compLayout) onSharedTrunk(id, src string, pts []Point) bool {
+	for _, o := range cl.componentFlows() {
+		if o.ID == id || o.SourceRef != src {
+			continue
+		}
+		q := cl.res.Edges[o.ID]
+		if len(q) >= 2 && samePoint(q[0], pts[0]) && overlapLen(q[0], q[1], pts[0], pts[1]) > 0.5 {
+			return true
+		}
+	}
+	return false
+}
+
+// flowLabelRect places a w x h flow label along the route pts, starting
+// with run `from`: on the default side of the run, sliding along it, then
+// on its other side, and on the other runs only when that one has no free
+// spot.
+func (cl *compLayout) flowLabelRect(pts []Point, from int, w, h float64, segs [][2]Point) Rect {
+	var cands []Rect
+	for k := 0; k+1 < len(pts); k++ {
+		i := (from + k) % (len(pts) - 1) // runs from `from` on, then the ones before
+		p0, p1 := pts[i], pts[i+1]
+		length := math.Abs(p1.X-p0.X) + math.Abs(p1.Y-p0.Y)
+		horiz := sameY(p0, p1)
+		extent := h + 5
+		if horiz {
+			extent = w + 8
+		}
+		for _, other := range []bool{false, true} {
+			for off := 0.0; off == 0 || off <= length-extent; off += 14 {
+				var r Rect
+				switch {
+				case horiz && p1.X > p0.X: // rightwards: above, else below
+					r = Rect{p0.X + 8 + off, p0.Y - h - 5, w, h}
+					if other {
+						r.Y = p0.Y + 5
+					}
+				case horiz: // leftwards: above, else below
+					r = Rect{p0.X - 8 - w - off, p0.Y - h - 5, w, h}
+					if other {
+						r.Y = p0.Y + 5
+					}
+				case p1.Y > p0.Y: // downwards: right, else left
+					r = Rect{p0.X + 8, p0.Y + 5 + off, w, h}
+					if other {
+						r.X = p0.X - 8 - w
+					}
+				default: // upwards: right, else left
+					r = Rect{p0.X + 8, p0.Y - h - 5 - off, w, h}
+					if other {
+						r.X = p0.X - 8 - w
+					}
+				}
+				cands = append(cands, r)
+			}
+		}
+	}
+	best, bestN := cands[0], math.MaxInt32
+	for _, c := range cands {
+		n := cl.collisionCount(c, segs, "", 4)
+		if n == 0 {
+			return c
+		}
+		if n < bestN {
+			best, bestN = c, n
+		}
+	}
+	return best
 }
 
 // placeAnnotations positions annotation boxes and draws associations.
@@ -118,7 +168,7 @@ func (cl *compLayout) placeAnnotations() {
 		for _, off := range offs {
 			cands = append(cands, Rect{anchorSh.CX() + off - ann.w/2, y, ann.w, ann.h})
 		}
-		cl.res.Shapes[ann.id] = cl.bestRect(cands, segs, "")
+		cl.res.Shapes[ann.id] = cl.bestRect(cands, segs, "", 4)
 	}
 
 	// Pass 2: prose annotations are parked outside the flow, above or below
@@ -303,12 +353,12 @@ func (cl *compLayout) lineCollisions(a, b Point, skip1, skip2 string) int {
 }
 
 // bestRect returns the first collision-free candidate, falling back to the
-// one with the fewest collisions.
-func (cl *compLayout) bestRect(cands []Rect, segs [][2]Point, selfID string) Rect {
+// one with the fewest collisions. Lines must stay pad away from it.
+func (cl *compLayout) bestRect(cands []Rect, segs [][2]Point, selfID string, pad float64) Rect {
 	best := cands[0]
 	bestN := math.MaxInt32
 	for _, c := range cands {
-		n := cl.collisionCount(c, segs, selfID)
+		n := cl.collisionCount(c, segs, selfID, pad)
 		if n == 0 {
 			return c
 		}
@@ -321,7 +371,7 @@ func (cl *compLayout) bestRect(cands []Rect, segs [][2]Point, selfID string) Rec
 		// along its own axis before giving up on it.
 		for _, step := range []float64{7, -7, 14, -14, 21, -21} {
 			s := Rect{c.X + step, c.Y, c.W, c.H}
-			n := cl.collisionCount(s, segs, selfID)
+			n := cl.collisionCount(s, segs, selfID, pad)
 			if n == 0 {
 				return s
 			}
@@ -346,8 +396,9 @@ func (cl *compLayout) allSegments() [][2]Point {
 }
 
 // collisionCount tests a rect against shapes, placed labels and (optionally)
-// edge segments. selfID skips the rect owner's own shape.
-func (cl *compLayout) collisionCount(r Rect, segs [][2]Point, selfID string) int {
+// edge segments, which must stay pad away. selfID skips the rect owner's own
+// shape.
+func (cl *compLayout) collisionCount(r Rect, segs [][2]Point, selfID string, pad float64) int {
 	n := 0
 	for id, sh := range cl.res.Shapes {
 		if id != selfID && r.Overlaps(sh.Grow(2)) {
@@ -365,7 +416,7 @@ func (cl *compLayout) collisionCount(r Rect, segs [][2]Point, selfID string) int
 		}
 	}
 	for _, s := range segs {
-		if segIntersectsRect(s[0], s[1], r.Grow(4)) {
+		if segIntersectsRect(s[0], s[1], r.Grow(pad)) {
 			n++
 		}
 	}

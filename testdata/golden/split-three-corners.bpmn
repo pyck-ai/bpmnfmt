@@ -84,117 +84,117 @@ Exercises:
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_SplitThreeCorners">
       <bpmndi:BPMNShape id="Start_ThreeWay_di" bpmnElement="Start_ThreeWay">
-        <dc:Bounds x="70" y="202" width="36" height="36" />
+        <dc:Bounds x="68" y="202" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="50" y="245" width="77" height="15" />
+          <dc:Bounds x="50" y="245" width="71" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_Triage_di" bpmnElement="Task_Triage">
-        <dc:Bounds x="198" y="180" width="100" height="80" />
+        <dc:Bounds x="196" y="180" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_ThreeWaySplit_di" bpmnElement="Gateway_ThreeWaySplit" isMarkerVisible="true">
-        <dc:Bounds x="383" y="195" width="50" height="50" />
+        <dc:Bounds x="381" y="195" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="305" y="186" width="84" height="15" />
+          <dc:Bounds x="302" y="187" width="78" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_Approve_di" bpmnElement="Task_Approve">
-        <dc:Bounds x="678" y="180" width="100" height="80" />
+        <dc:Bounds x="516" y="180" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Approved_di" bpmnElement="End_Approved">
-        <dc:Bounds x="870" y="202" width="36" height="36" />
+        <dc:Bounds x="708" y="202" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="848" y="245" width="81" height="15" />
+          <dc:Bounds x="688" y="245" width="75" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_ShortNotify_di" bpmnElement="Task_ShortNotify">
-        <dc:Bounds x="678" y="50" width="100" height="80" />
+        <dc:Bounds x="516" y="50" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_ShortClose_di" bpmnElement="Task_ShortClose">
-        <dc:Bounds x="838" y="50" width="100" height="80" />
+        <dc:Bounds x="676" y="50" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Withdrawn_di" bpmnElement="End_Withdrawn">
-        <dc:Bounds x="1030" y="72" width="36" height="36" />
+        <dc:Bounds x="868" y="72" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1006" y="115" width="85" height="15" />
+          <dc:Bounds x="846" y="115" width="79" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_LongCollect_di" bpmnElement="Task_LongCollect">
-        <dc:Bounds x="678" y="310" width="100" height="80" />
+        <dc:Bounds x="516" y="310" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_LongAssess_di" bpmnElement="Task_LongAssess">
-        <dc:Bounds x="838" y="310" width="100" height="80" />
+        <dc:Bounds x="676" y="310" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_LongRule_di" bpmnElement="Task_LongRule">
-        <dc:Bounds x="998" y="310" width="100" height="80" />
+        <dc:Bounds x="836" y="310" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_LongArchive_di" bpmnElement="Task_LongArchive">
-        <dc:Bounds x="1158" y="310" width="100" height="80" />
+        <dc:Bounds x="996" y="310" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Disputed_di" bpmnElement="End_Disputed">
-        <dc:Bounds x="1350" y="332" width="36" height="36" />
+        <dc:Bounds x="1188" y="332" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1329" y="375" width="79" height="15" />
+          <dc:Bounds x="1169" y="375" width="73" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_start_to_triage_di" bpmnElement="Flow_start_to_triage">
-        <di:waypoint x="106" y="220" />
-        <di:waypoint x="198" y="220" />
+        <di:waypoint x="104" y="220" />
+        <di:waypoint x="196" y="220" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_triage_to_split_di" bpmnElement="Flow_triage_to_split">
-        <di:waypoint x="298" y="220" />
-        <di:waypoint x="383" y="220" />
+        <di:waypoint x="296" y="220" />
+        <di:waypoint x="381" y="220" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_split_happy_di" bpmnElement="Flow_split_happy">
-        <di:waypoint x="433" y="220" />
-        <di:waypoint x="678" y="220" />
+        <di:waypoint x="431" y="220" />
+        <di:waypoint x="516" y="220" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="441" y="200" width="50" height="15" />
+          <dc:Bounds x="439" y="201" width="46" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_split_short_di" bpmnElement="Flow_split_short">
-        <di:waypoint x="408" y="195" />
-        <di:waypoint x="408" y="90" />
-        <di:waypoint x="678" y="90" />
+        <di:waypoint x="406" y="195" />
+        <di:waypoint x="406" y="90" />
+        <di:waypoint x="516" y="90" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="416" y="175" width="54" height="15" />
+          <dc:Bounds x="414" y="176" width="50" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_split_long_di" bpmnElement="Flow_split_long">
-        <di:waypoint x="408" y="245" />
-        <di:waypoint x="408" y="350" />
-        <di:waypoint x="678" y="350" />
+        <di:waypoint x="406" y="245" />
+        <di:waypoint x="406" y="350" />
+        <di:waypoint x="516" y="350" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="416" y="250" width="45" height="15" />
+          <dc:Bounds x="414" y="250" width="42" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_approve_to_end_di" bpmnElement="Flow_approve_to_end">
-        <di:waypoint x="778" y="220" />
-        <di:waypoint x="870" y="220" />
+        <di:waypoint x="616" y="220" />
+        <di:waypoint x="708" y="220" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_shortnotify_to_shortclose_di" bpmnElement="Flow_shortnotify_to_shortclose">
-        <di:waypoint x="778" y="90" />
-        <di:waypoint x="838" y="90" />
+        <di:waypoint x="616" y="90" />
+        <di:waypoint x="676" y="90" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_shortclose_to_end_di" bpmnElement="Flow_shortclose_to_end">
-        <di:waypoint x="938" y="90" />
-        <di:waypoint x="1030" y="90" />
+        <di:waypoint x="776" y="90" />
+        <di:waypoint x="868" y="90" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_longcollect_to_longassess_di" bpmnElement="Flow_longcollect_to_longassess">
-        <di:waypoint x="778" y="350" />
-        <di:waypoint x="838" y="350" />
+        <di:waypoint x="616" y="350" />
+        <di:waypoint x="676" y="350" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_longassess_to_longrule_di" bpmnElement="Flow_longassess_to_longrule">
-        <di:waypoint x="938" y="350" />
-        <di:waypoint x="998" y="350" />
+        <di:waypoint x="776" y="350" />
+        <di:waypoint x="836" y="350" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_longrule_to_longarchive_di" bpmnElement="Flow_longrule_to_longarchive">
-        <di:waypoint x="1098" y="350" />
-        <di:waypoint x="1158" y="350" />
+        <di:waypoint x="936" y="350" />
+        <di:waypoint x="996" y="350" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_longarchive_to_end_di" bpmnElement="Flow_longarchive_to_end">
-        <di:waypoint x="1258" y="350" />
-        <di:waypoint x="1350" y="350" />
+        <di:waypoint x="1096" y="350" />
+        <di:waypoint x="1188" y="350" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

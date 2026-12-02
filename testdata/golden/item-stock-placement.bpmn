@@ -123,27 +123,27 @@
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_ItemStockPlacement">
       <bpmndi:BPMNShape id="StartEvent_1_di" bpmnElement="StartEvent_1">
-        <dc:Bounds x="91" y="72" width="36" height="36" />
+        <dc:Bounds x="74" y="72" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="50" y="115" width="119" height="75" />
+          <dc:Bounds x="50" y="115" width="84" height="80" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Activity_PlaceItemStock_di" bpmnElement="Activity_PlaceItemStock">
-        <dc:Bounds x="379" y="50" width="100" height="80" />
+        <dc:Bounds x="202" y="50" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="EndEvent_1_di" bpmnElement="EndEvent_1">
-        <dc:Bounds x="571" y="72" width="36" height="36" />
+        <dc:Bounds x="394" y="72" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="575" y="115" width="29" height="15" />
+          <dc:Bounds x="399" y="115" width="27" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_StartToPlace_di" bpmnElement="Flow_StartToPlace">
-        <di:waypoint x="127" y="90" />
-        <di:waypoint x="379" y="90" />
+        <di:waypoint x="110" y="90" />
+        <di:waypoint x="202" y="90" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_PlaceToEnd_di" bpmnElement="Flow_PlaceToEnd">
-        <di:waypoint x="479" y="90" />
-        <di:waypoint x="571" y="90" />
+        <di:waypoint x="302" y="90" />
+        <di:waypoint x="394" y="90" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
