@@ -206,9 +206,43 @@ func (cl *compLayout) planSky() {
 		}
 		skied = append(skied, g)
 		for _, id := range g.flows {
-			cl.skyEdge[id] = true
+			if !cl.ownTipBelow(id) {
+				cl.skyEdge[id] = true
+			}
 		}
 	}
+}
+
+// ownTipBelow reports whether a same-row detour out of a gateway takes the
+// gateway's bottom tip instead of arching over the row (rule 7): another
+// outgoing flow of the gateway has to leave through the top tip, towards a
+// row above, while nothing else leaves or enters through the bottom. Two
+// answers leaving one tip on one line read as one; each gets its own tip
+// while a free one exists.
+func (cl *compLayout) ownTipBelow(id string) bool {
+	fl := cl.p.FlowByID[id]
+	src := fl.SourceRef
+	if n := cl.node(src); n == nil || !n.Kind.IsGateway() {
+		return false
+	}
+	row := cl.rowOf[src]
+	up := false
+	for _, o := range cl.componentFlows() {
+		switch {
+		case o.ID == id:
+		case o.SourceRef == src:
+			r := cl.rowOf[o.TargetRef]
+			if r > row || (r == row && o.TargetRef != fl.TargetRef && cl.nodesBetween(row, cl.right(src), cl.left(o.TargetRef))) {
+				return false // the bottom tip is taken, or may be
+			}
+			up = up || r < row
+		case o.TargetRef == src:
+			if r := cl.rowOf[o.SourceRef]; r > row || (r == row && cl.g.Back[o.ID]) {
+				return false // something arrives through the bottom tip
+			}
+		}
+	}
+	return up
 }
 
 // rankUpwardRisers ranks, per target, the source rows of the rejoins coming
@@ -366,6 +400,7 @@ func (cl *compLayout) planRoutes() error {
 	cl.planSky()
 	cl.rankUpwardRisers()
 	cl.planRiserMerges()
+	cl.fwdVerts = cl.forwardVerticals()
 	for _, fl := range cl.componentFlows() {
 		pl := &edgePlan{id: fl.ID, src: fl.SourceRef, dst: fl.TargetRef}
 		cl.plans = append(cl.plans, pl)
@@ -675,6 +710,21 @@ func (cl *compLayout) planUnderRow(pl *edgePlan, row int) {
 	if cl.skyEdge[pl.id] { // rule M3: the sky over this span is free
 		side, gap = sTop, row
 		pl.kind = pkOverRow
+	} else {
+		// Rule 6: dip into the first gap whose span crosses no forward
+		// vertical (or the fewest); the drop and the rise must clear every
+		// row they pass on the way down.
+		sx, dx := cl.x[pl.src], cl.x[pl.dst]
+		for _, g := range cl.gapsByCrossings(row+1, sx, dx) {
+			if cl.corridorClear(sx, row+1, g-1) && cl.corridorClear(dx, row+1, g-1) {
+				gap = g
+				break
+			}
+		}
+		if gap > row+1 {
+			cl.useCorridor(sx, row+1, gap-1)
+			cl.useCorridor(dx, row+1, gap-1)
+		}
 	}
 	pl.g1 = gap
 	pl.seg1 = cl.lane(gap, pl.id, cl.x[pl.src], cl.x[pl.dst])
@@ -708,9 +758,11 @@ func (cl *compLayout) planBack(pl *edgePlan, sr, dr int, sx, dx float64) {
 		// its LEFT face, runs back along its own row and turns once down
 		// into the target's top — rule L1's right-then-up, pointing home.
 		// A tail that overshot the target's column, or whose row or drop
-		// is blocked, falls back to the sky-lane shape below.
+		// is blocked, falls back to the sky-lane shape below. So does a
+		// tail whose target already receives a sky lane on its top: one
+		// face, one bundle, one lane (rule 9).
 		if ch := cl.chains[cl.chainOf[pl.src]]; ch.skyRetro &&
-			ch.nodes[len(ch.nodes)-1] == pl.src &&
+			ch.nodes[len(ch.nodes)-1] == pl.src && !cl.skyLaneInto(pl.id, pl.src, pl.dst) &&
 			dx < cl.left(pl.src) && !cl.nodesBetween(sr, dx, cl.left(pl.src)) &&
 			cl.corridorClear(dx, sr+1, dr-1) {
 			lo, hi := rowBand(sr, dr)
@@ -737,22 +789,45 @@ func (cl *compLayout) planBack(pl *edgePlan, sr, dr int, sx, dx float64) {
 		cl.planMargin(pl, sr, dr, true)
 		return
 	}
-	band := sr + 1
+	first := sr + 1
 	if dr > sr {
-		band = dr + 1
+		first = dr + 1
+	}
+	// The line runs in the first gap below the lower row whose span crosses
+	// no forward vertical, or the one crossing the fewest (rule 6); a sky
+	// arch keeps the gap below as its clearance reference.
+	gaps := []int{first}
+	if !cl.skyEdge[pl.id] {
+		gaps = cl.gapsByCrossings(first, sx, dx)
 	}
 	// The drop from the source crosses every row between the source row and
 	// the band; the rise to the target likewise. Both columns must be clear
 	// of shapes. Vertical-vs-vertical proximity is not checked: way-back
-	// lines may share columns and may be crossed.
-	halfW := cl.width(pl.dst)/2 - 4
-	for _, off := range []float64{0, -SlotStep, SlotStep, -2 * SlotStep, 2 * SlotStep} {
-		if math.Abs(off) > halfW {
-			continue
-		}
-		x := dx + off
-		if cl.corridorClear(x, dr+1, band-1) && cl.corridorClear(sx, sr+1, band-1) {
+	// lines may share columns and may be crossed. A riser that cannot stand
+	// in the target's own column stands midway between two grid columns,
+	// nearest first and on the source's side first, as far from every node
+	// as the grid allows; rule 7 turns it into the target's centre column
+	// next to the face. So a shape under the target's centre neither pushes
+	// the line out to the margin nor makes it hug that shape.
+	side := 1.0
+	if sx < dx {
+		side = -1
+	}
+	offs := []float64{0}
+	for k := 0; k < 4; k++ {
+		d := ColPitch/2 + float64(k)*ColPitch
+		offs = append(offs, side*d, -side*d)
+	}
+	for _, band := range gaps {
+		for _, off := range offs {
+			x := dx + off
+			if !cl.corridorClear(x, dr+1, band-1) || !cl.corridorClear(sx, sr+1, band-1) {
+				continue
+			}
 			lo, hi := rowBand(sr, dr)
+			if band-1 > hi {
+				hi = band - 1
+			}
 			cl.useCorridor(x, lo, hi)
 			side := sBottom
 			pl.kind = pkBackBottom
@@ -773,13 +848,97 @@ func (cl *compLayout) planBack(pl *edgePlan, sr, dr int, sx, dx float64) {
 	cl.planMargin(pl, sr, dr, true)
 }
 
+// fwdVert is the column a forward flow between two rows is expected to
+// stand in, and the rows it spans (lo < hi). It is known from node
+// positions alone, before any route exists.
+type fwdVert struct {
+	x      float64
+	lo, hi int
+}
+
+// forwardVerticals lists the verticals of forward flows that change rows:
+// a branch entry drops in its gateway's column, a rejoin turns up in its
+// target's column (or rises out of its own when its row is blocked), and a
+// downward exit drops in its source's column.
+func (cl *compLayout) forwardVerticals() []fwdVert {
+	var out []fwdVert
+	for _, fl := range cl.componentFlows() {
+		src, dst := fl.SourceRef, fl.TargetRef
+		sr, dr := cl.rowOf[src], cl.rowOf[dst]
+		if sr == dr {
+			continue
+		}
+		x := cl.x[src]
+		switch classify(cl.g, cl.chains, cl.chainOf, fl) {
+		case fcEntry:
+		case fcExit, fcCross, fcRootExit:
+			if sr > dr && cl.x[dst] > cl.right(src) && !cl.nodesBetween(sr, cl.right(src), cl.x[dst]) {
+				x = cl.x[dst]
+			}
+		default:
+			continue
+		}
+		lo, hi := rowBand(sr, dr)
+		out = append(out, fwdVert{x, lo, hi})
+	}
+	return out
+}
+
+// gapsByCrossings orders the gaps from first down to the one below the last
+// row by how many forward verticals a line spanning a..b would cross in
+// each, fewest first; ties keep the shallower gap first (rule 6). A detour
+// sitting in the gap a branch below hangs its entry and rejoin in would cut
+// both of them.
+func (cl *compLayout) gapsByCrossings(first int, a, b float64) []int {
+	lo, hi := math.Min(a, b)+0.5, math.Max(a, b)-0.5
+	var gaps []int
+	cost := map[int]int{}
+	for g := first; g <= len(cl.rows); g++ {
+		gaps = append(gaps, g)
+		for _, v := range cl.fwdVerts {
+			if v.lo < g && g <= v.hi && v.x > lo && v.x < hi {
+				cost[g]++
+			}
+		}
+	}
+	sort.SliceStable(gaps, func(i, j int) bool { return cost[gaps[i]] < cost[gaps[j]] })
+	return gaps
+}
+
+// skyLaneInto reports whether a flow other than id arches over its row into
+// dst's top (rule M3), so id can drop from src onto that lane. It cannot
+// when one of those flows rises in src's own column: the drop and the rise
+// would meet head on and read as one line from src into that flow's source.
+func (cl *compLayout) skyLaneInto(id, src, dst string) bool {
+	found := false
+	for _, fl := range cl.componentFlows() {
+		if fl.ID == id || fl.TargetRef != dst || !cl.skyEdge[fl.ID] {
+			continue
+		}
+		if math.Abs(cl.x[fl.SourceRef]-cl.x[src]) < 0.5 {
+			return false
+		}
+		found = true
+	}
+	return found
+}
+
 // planMargin routes around the far left of the component. Back edges enter
 // the target's bottom; forward flows keep entering the top.
 func (cl *compLayout) planMargin(pl *edgePlan, sr, dr int, backEntry bool) {
 	pl.kind = pkBackMargin
 	pl.backEntry = backEntry
-	pl.marginIdx = cl.marginUse
-	cl.marginUse++
+	// Returns into one target share one margin corridor (rule 9): their
+	// final runs overlay and end in one arrowhead.
+	if idx, ok := cl.marginOf[pl.dst]; ok && backEntry {
+		pl.marginIdx = idx
+	} else {
+		pl.marginIdx = cl.marginUse
+		cl.marginUse++
+		if backEntry {
+			cl.marginOf[pl.dst] = pl.marginIdx
+		}
+	}
 	if backEntry || sr >= dr { // exit below the source row
 		pl.g1 = sr + 1
 		pl.exit = cl.dock(pl.id, pl.src, sBottom, marginSentinel, false, 0)
@@ -904,15 +1063,16 @@ func (cl *compLayout) nodesBetween(row int, a, b float64) bool {
 
 // laneBundles keys each lane segment that carries an edge into a target's
 // top or bottom face by that target and face (rule L6a). Runs sharing a key
-// are the same rejoin bundle: they end at one node and rise into it, so they
-// belong on one line with short risers peeling off at their own offsets
-// rather than on a staircase of parallel lines. Way-back edges are excluded;
-// their stacking is rule R6's and stays as it is.
+// are one bundle, whatever their kind: they end on one face in one arrow
+// (rule 9), so they belong on ONE line, each joining it where it drops on,
+// rather than on a staircase of parallel lines.
 func (cl *compLayout) laneBundles() map[*laneSeg]string {
 	out := map[*laneSeg]string{}
 	for _, pl := range cl.plans {
-		switch pl.kind {
-		case pkBackBottom, pkBackMargin:
+		if pl.kind == pkBackMargin {
+			if pl.backEntry && pl.seg2 != nil { // one shared margin route per target
+				out[pl.seg2] = fmt.Sprintf("%s/%d", pl.dst, sBottom)
+			}
 			continue
 		}
 		if pl.entry == nil || (pl.entry.side != sTop && pl.entry.side != sBottom) {
@@ -985,28 +1145,20 @@ func (cl *compLayout) mergeBundleDockings() {
 		// already put the whole bundle in one column, so the shallower
 		// member's riser is contained in the deeper one's.
 		//
-		// Either way, a member whose target-column riser is shape-blocked —
-		// its offset search settled beside the column, fixed != 0 — cannot
-		// lie on that riser and keeps its own riser and arrowhead. A member
-		// routed through a corridor reserved elsewhere (pkUpBottom,
-		// pkDownTop) fails the same gate by construction: it only reached
-		// that plan because the target's column was unavailable.
+		// A member whose target-column riser is shape-blocked — its offset
+		// search settled beside the column, fixed != 0 — merges only with
+		// members that settled in the same column. A member routed through
+		// a corridor reserved elsewhere (pkUpBottom, pkDownTop) is not
+		// mergeable here. All of them still end in their face's single
+		// arrowhead at its centre: alignFaces turns every inflow of a face
+		// into the centre column once the routes exist.
 		//
-		// Returns and rejoins keep separate keys. A way-back line and a
-		// forward flow into one face are not one bundle, and rule 6's
-		// crossing exemption applies to only one of them.
+		// Returns and rejoins share the key: every line into one face ends
+		// in one arrowhead, whatever its kind.
 		var k string
 		switch {
-		case isBack(pl.kind):
-			if pl.entry.fixed != 0 {
-				continue
-			}
-			k = fmt.Sprintf("back/%s/%d", pl.dst, pl.entry.side)
-		case pl.kind == pkRightUp:
-			if pl.entry.fixed != 0 {
-				continue
-			}
-			k = fmt.Sprintf("rejoin/%s/%d", pl.dst, pl.entry.side)
+		case isBack(pl.kind) || pl.kind == pkRightUp:
+			k = fmt.Sprintf("riser/%s/%d/%.1f", pl.dst, pl.entry.side, pl.entry.fixed)
 		default:
 			k = fmt.Sprintf("%d/%s/%d", pl.g1, pl.dst, pl.entry.side)
 		}
@@ -1064,7 +1216,6 @@ func (cl *compLayout) mergeBundleDockings() {
 		for _, pl := range members {
 			pl.entry.merged = true
 			pl.entry.pinned = true
-			pl.entry.fixed = 0
 			if pl != owner {
 				cl.res.Merged[pl.id] = owner.id
 			}
@@ -1211,9 +1362,11 @@ func (cl *compLayout) resolveDockings() {
 			case d.shared: // the split's own trunk: every alternate at the corner
 				d.off = 0
 				shared = true
-			case d.merged: // one rejoin bundle: every member on one riser
-				d.off = 0
-				shared = true
+			case d.merged: // one bundle: every member on one riser
+				d.off = d.fixed
+				if d.fixed == 0 {
+					shared = true
+				}
 			case d.pinned:
 				pinned = append(pinned, d)
 			default:
@@ -1225,6 +1378,11 @@ func (cl *compLayout) resolveDockings() {
 		var placed []float64
 		if shared {
 			placed = append(placed, 0)
+		}
+		for _, d := range docks {
+			if d.merged && d.fixed != 0 {
+				placed = append(placed, d.off)
+			}
 		}
 		occupied := func(off float64) bool {
 			if math.Abs(off) > maxOff {

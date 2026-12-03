@@ -55,70 +55,70 @@ Exercises:
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_BackEdgeBelow">
       <bpmndi:BPMNShape id="Start_Rework_di" bpmnElement="Start_Rework">
-        <dc:Bounds x="68" y="202" width="36" height="36" />
+        <dc:Bounds x="65" y="202" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="50" y="245" width="71" height="15" />
+          <dc:Bounds x="50" y="245" width="66" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_EnterData_di" bpmnElement="Task_EnterData">
-        <dc:Bounds x="196" y="180" width="100" height="80" />
+        <dc:Bounds x="193" y="180" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_Validate_di" bpmnElement="Task_Validate">
-        <dc:Bounds x="356" y="180" width="100" height="80" />
+        <dc:Bounds x="353" y="180" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_Valid_di" bpmnElement="Gateway_Valid" isMarkerVisible="true">
-        <dc:Bounds x="541" y="195" width="50" height="50" />
+        <dc:Bounds x="538" y="195" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="549" y="252" width="33" height="15" />
+          <dc:Bounds x="548" y="252" width="31" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_Store_di" bpmnElement="Task_Store">
-        <dc:Bounds x="676" y="180" width="100" height="80" />
+        <dc:Bounds x="673" y="180" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Stored_di" bpmnElement="End_Stored">
-        <dc:Bounds x="868" y="202" width="36" height="36" />
+        <dc:Bounds x="865" y="202" width="36" height="36" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="848" y="245" width="75" height="15" />
+          <dc:Bounds x="848" y="245" width="70" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_Correct_di" bpmnElement="Task_Correct">
-        <dc:Bounds x="356" y="50" width="100" height="80" />
+        <dc:Bounds x="353" y="50" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_start_to_enter_di" bpmnElement="Flow_start_to_enter">
-        <di:waypoint x="104" y="220" />
-        <di:waypoint x="196" y="220" />
+        <di:waypoint x="101" y="220" />
+        <di:waypoint x="193" y="220" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_enter_to_validate_di" bpmnElement="Flow_enter_to_validate">
-        <di:waypoint x="296" y="220" />
-        <di:waypoint x="356" y="220" />
+        <di:waypoint x="293" y="220" />
+        <di:waypoint x="353" y="220" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_validate_to_gateway_di" bpmnElement="Flow_validate_to_gateway">
-        <di:waypoint x="456" y="220" />
-        <di:waypoint x="541" y="220" />
+        <di:waypoint x="453" y="220" />
+        <di:waypoint x="538" y="220" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_valid_yes_di" bpmnElement="Flow_valid_yes">
-        <di:waypoint x="591" y="220" />
-        <di:waypoint x="676" y="220" />
+        <di:waypoint x="588" y="220" />
+        <di:waypoint x="673" y="220" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="599" y="200" width="19" height="15" />
+          <dc:Bounds x="596" y="201" width="18" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_valid_no_di" bpmnElement="Flow_valid_no">
-        <di:waypoint x="566" y="195" />
-        <di:waypoint x="566" y="90" />
-        <di:waypoint x="456" y="90" />
+        <di:waypoint x="563" y="195" />
+        <di:waypoint x="563" y="90" />
+        <di:waypoint x="453" y="90" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="574" y="175" width="13" height="15" />
+          <dc:Bounds x="571" y="176" width="13" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_store_to_end_di" bpmnElement="Flow_store_to_end">
-        <di:waypoint x="776" y="220" />
-        <di:waypoint x="868" y="220" />
+        <di:waypoint x="773" y="220" />
+        <di:waypoint x="865" y="220" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_correct_back_di" bpmnElement="Flow_correct_back">
-        <di:waypoint x="356" y="90" />
-        <di:waypoint x="246" y="90" />
-        <di:waypoint x="246" y="180" />
+        <di:waypoint x="353" y="90" />
+        <di:waypoint x="243" y="90" />
+        <di:waypoint x="243" y="180" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

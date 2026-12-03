@@ -37,8 +37,12 @@ type compLayout struct {
 	corridors []corridor
 	sides     map[sideKey][]*docking
 	marginUse int
-	skyEdge   map[string]bool // same-row detours arching over their row (M3)
-	riserRank map[string]int  // "target/row" -> slots right of the target's column (M4)
+	marginOf  map[string]int     // target -> margin corridor its returns share
+	fwdVerts  []fwdVert          // forward verticals, known before routing (rule 6)
+	faceIn    map[string]sideKey // flow -> side of its target it enters (alignFaces)
+	faceOut   map[string]sideKey // flow -> side of its source it leaves (alignFaces)
+	skyEdge   map[string]bool    // same-row detours arching over their row (M3)
+	riserRank map[string]int     // "target/row" -> slots right of the target's column (M4)
 	// riserMerge maps a forward rejoin to the target whose own column it
 	// shares with the rest of its bundle (rule N1b); riserBundles holds
 	// one entry per such target.
@@ -65,6 +69,7 @@ func layoutComponent(p *model.Process, g *graph.Graph, c *graph.Component, subSi
 		rowOf:        map[string]int{},
 		planByID:     map[string]*edgePlan{},
 		sides:        map[sideKey][]*docking{},
+		marginOf:     map[string]int{},
 		skyEdge:      map[string]bool{},
 		riserRank:    map[string]int{},
 		riserMerge:   map[string]string{},
@@ -96,6 +101,7 @@ func layoutComponent(p *model.Process, g *graph.Graph, c *graph.Component, subSi
 	cl.prepareBands()
 	cl.materializeY()
 	cl.materializeEdges()
+	cl.alignFaces()
 	cl.placeLabels()
 	cl.placeAnnotations()
 	return cl.res, nil
@@ -129,7 +135,7 @@ func (cl *compLayout) spacingWidth(id string) float64 {
 	n := cl.node(id)
 	w, _ := cl.sizeOf(id)
 	if (n.Kind.IsEvent() || n.Kind.IsGateway()) && strings.TrimSpace(n.Name) != "" {
-		lw, _ := textmetrics.Box(n.Name, ExtLabelWrap)
+		lw, _ := textmetrics.ExternalBox(n.Name)
 		if lw+10 > w {
 			return lw + 10
 		}
@@ -151,7 +157,7 @@ func (cl *compLayout) flowGapX(from, to string) float64 {
 		if fl.TargetRef != to || strings.TrimSpace(fl.Name) == "" {
 			continue
 		}
-		lw, _ := textmetrics.Box(fl.Name, FlowLabelWrap)
+		lw, _ := textmetrics.ExternalBox(fl.Name)
 		if need := lw + 2*LabelGap; need > gap {
 			gap = need
 		}

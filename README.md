@@ -109,32 +109,49 @@ spine, and zero forbidden edge crossings.
    edge has to travel between the rows anyway. When they sit on the SAME
    row the line arches ABOVE it if the sky over the spanned columns is
    free, and runs below otherwise; a forward skip arc over intervening
-   nodes takes the same shape. Crossings are allowed on these lines (and
-   only there); multiple lines stack, wider ones nesting outside narrower
-   ones — below the row that means further down, above it further up. A
-   way-back whose source sits directly below its target in the same column
-   degenerates to a straight rise (rule 3). Detours that share a target
-   share one lane and enter as a single arrow, so several arcs read as one
-   line growing as each joins it.
-7. **Orthogonal edges, few bends.** Dockings spread out per node side, and
-   edges arriving at a gateway land on the diamond's slanted face at their
-   own offset — arrowheads never pile onto one point. A vertical corridor
-   is reserved per column *and* row band, so two verticals may share a
-   column when the rows they cross do not overlap.
+   nodes takes the same shape. Below the row, the line takes the first gap
+   whose span crosses no branch's drop or rise, or the gap crossing the
+   fewest, so it never cuts across a branch hanging below. Multiple lines
+   stack, wider ones nesting outside narrower ones — below the row that
+   means further down, above it further up. A way-back whose source sits
+   directly below its target in the same column degenerates to a straight
+   rise (rule 3). Detours that share a target share one lane and enter as
+   a single arrow, so several arcs read as one line growing as each joins
+   it (rule 9).
+7. **Lines meet a side at its centre.** Every line attaches at the centre
+   of the side it uses: a rectangle's side midpoint, a circle's top,
+   bottom, left or right point, a diamond's vertex. Lines entering one side
+   end in one arrowhead there (rule 9). A gateway sends each outgoing flow
+   through its own tip while a tip is free, so two answers never read as
+   one line: a same-row detour dips through a free bottom tip rather than
+   arching out of a top tip another answer already uses. Flows that still
+   share a side — more of them than free tips, or a free tip they could
+   only reach by crossing the row, as alternates hanging below do — leave
+   on one trunk and peel off where each turns towards its target. A line
+   whose own column is blocked further out rises midway between two grid
+   columns and turns into the centre column in the gap next to the side. A
+   line passing a shape it does not connect, or a node's label, keeps 14px
+   away from it, and a line that turns runs at least 28px off its source
+   and into its target: a lane a line drops onto straight out of a row
+   sits that far from it. Only a side carrying both incoming and outgoing
+   lines splits: the outgoing trunk keeps the centre and the arrivals share
+   one point beside it. Edges are orthogonal, and a vertical corridor is
+   reserved per column *and* row band, so two verticals may share a column
+   when the rows they cross do not overlap.
 8. **Annotations.** Short notes sit in a band directly above their anchor;
    prose notes are parked above or below the diagram with a short, clear
    association line.
-9. **Bundles arrive as one riser.** Lines entering the same node face merge
-   into a single riser in the target's column even when they run at
-   different depths: each shallower one joins the deepest one's riser, so
-   several arcs read as one line growing as each joins it, ending in one
-   arrowhead. This covers way-back returns whose lines lie in different
-   gaps and forward rejoins whose runs lie on different rows — the latter
-   share one riser instead of stepping apart by rule 5's depth order,
-   which only matters while they are separate lines. Returns and rejoins
-   bundle separately. A line whose target-column riser is blocked by a
-   shape keeps its own riser and its own arrowhead, and on a diamond the
-   merged entry lands on the bottom vertex rather than the slanted face.
+9. **One face, one arrowhead.** Lines entering the same face of a node —
+   top, bottom, left or right — merge into a single final run at the
+   face's centre (rule 7) even when they run at different depths: each
+   shorter one joins the longest one's run, so several arcs read as one
+   line growing as each joins it, ending in one arrowhead. This covers
+   way-back returns, forward rejoins, skip arcs and corridor routes alike,
+   and they merge with each other — rejoins share one riser instead of
+   stepping apart by rule 5's depth order, which only matters while they
+   are separate lines. Members that share a gap share one lane too: each
+   drops onto it and runs along the same line, rather than beside it.
+   Returns that find no free column share one margin route.
 10. **The sky clears the notes.** A short-annotation band never blocks a
     same-row detour: sky lanes stack above the band, and a note sitting in
     a riser's column dodges sideways. Only chains on higher rows and
@@ -149,7 +166,10 @@ spine, and zero forbidden edge crossings.
     condition: the head sits one column left of the split (the entry rises
     from the gateway's top into the head's right face), the body marches
     leftward, and the return leaves the tail's left face and drops once
-    into the target's top.
+    into the target's top — unless another line already flies into that
+    top through the sky: then the return drops from the tail onto that
+    lane (rule 9), provided the lane's own riser does not stand in the
+    tail's column.
 12. **Two returns to one node share the sky.** A lifted loop-return does
     not evict another way-back edge heading for the same target. Rule 11
     gave it the sky because it is a return; the second one is a return
@@ -162,6 +182,16 @@ spine, and zero forbidden edge crossings.
     A chain overhead that is not returning to this target still keeps the
     detour below (rule 6), and so does a vertical already owning a riser's
     column.
+13. **Labels stay off the lines.** A flow's label sits beside the start of
+    its own line — above a horizontal start, right of a vertical one — and
+    slides along that run, then tries the other side, then the later runs,
+    until no line crosses it and it clears every shape and label. A flow
+    leaving on a shared trunk starts where it peels off: its label sits
+    beside the run it turns onto, not stacked at the gateway. A node's
+    label keeps 14px from every line. Event, gateway and flow labels are
+    sized the way bpmn-js lays them out on import (Arial 11px, 13.2px
+    lines, its own line breaking in a 90px box), and their bounds are
+    written as such, so what is checked is what bpmn-js draws.
 
 ## Lint rules
 

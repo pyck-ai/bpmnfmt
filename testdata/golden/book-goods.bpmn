@@ -1,0 +1,943 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:zeebe="http://camunda.org/schema/zeebe/1.0"
+  xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+  id="Definitions_221"
+  targetNamespace="http://bpmn.io/schema/bpmn"
+  modeler:executionPlatform="Camunda Cloud"
+  modeler:executionPlatformVersion="8.9.0">
+  <bpmn:process id="Process_BookGoods" name="221 - Book Goods" isExecutable="true">
+    <bpmn:startEvent id="Start_PlaceScanned" name="WE-Buchung Scanned">
+      <bpmn:outgoing>Flow_start</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_FindReleased" name="Find Released Announcements">
+      <bpmn:incoming>Flow_start</bpmn:incoming>
+      <bpmn:incoming>Flow_reload_released</bpmn:incoming>
+      <bpmn:outgoing>Flow_findreleased_gw</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_OneReleased" name="One announcement released?">
+      <bpmn:incoming>Flow_findreleased_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_one_released</bpmn:outgoing>
+      <bpmn:outgoing>Flow_choose_announcement</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_ChooseAnnouncement" name="Choose Announcement">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_choose_announcement</bpmn:incoming>
+      <bpmn:outgoing>Flow_chosen_gw</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_Chosen" name="Announcement chosen?">
+      <bpmn:incoming>Flow_chosen_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_announcement_chosen</bpmn:outgoing>
+      <bpmn:outgoing>Flow_reload_released</bpmn:outgoing>
+      <bpmn:outgoing>Flow_choose_done</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_ScanItem" name="Scan Item">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_one_released</bpmn:incoming>
+      <bpmn:incoming>Flow_announcement_chosen</bpmn:incoming>
+      <bpmn:incoming>Flow_unknown</bpmn:incoming>
+      <bpmn:incoming>Flow_not_released</bpmn:incoming>
+      <bpmn:incoming>Flow_cancel</bpmn:incoming>
+      <bpmn:incoming>Flow_booked</bpmn:incoming>
+      <bpmn:incoming>Flow_retry_ok</bpmn:incoming>
+      <bpmn:incoming>Flow_hand_next</bpmn:incoming>
+      <bpmn:incoming>Flow_cart_booked</bpmn:incoming>
+      <bpmn:incoming>Flow_cartretry_ok</bpmn:incoming>
+      <bpmn:incoming>Flow_carthand_next</bpmn:incoming>
+      <bpmn:outgoing>Flow_scan_gw</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_Scan" name="Next item scanned?">
+      <bpmn:incoming>Flow_scan_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_scanned</bpmn:outgoing>
+      <bpmn:outgoing>Flow_done</bpmn:outgoing>
+      <bpmn:outgoing>Flow_limit</bpmn:outgoing>
+      <bpmn:outgoing>Flow_closed_done</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_Finished" name="Booking Finished">
+      <bpmn:incoming>Flow_done</bpmn:incoming>
+      <bpmn:incoming>Flow_choose_done</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_FindItem" name="Find Scanned Item">
+      <bpmn:incoming>Flow_scanned</bpmn:incoming>
+      <bpmn:outgoing>Flow_finditem_gw</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_Known" name="Item known?">
+      <bpmn:incoming>Flow_finditem_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_known</bpmn:outgoing>
+      <bpmn:outgoing>Flow_unknown</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_LoadFigures" name="Load Announcement Figures">
+      <bpmn:incoming>Flow_known</bpmn:incoming>
+      <bpmn:outgoing>Flow_figures_gw</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_Released" name="Announcement still released?">
+      <bpmn:incoming>Flow_figures_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_released</bpmn:outgoing>
+      <bpmn:outgoing>Flow_not_released</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Measure" name="Measure Item">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_released</bpmn:incoming>
+      <bpmn:outgoing>Flow_measure_record</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_RecordDims" name="Record Item Dimensions">
+      <bpmn:incoming>Flow_measure_record</bpmn:incoming>
+      <bpmn:outgoing>Flow_record_choose</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_ChooseTarget" name="Choose Pallet or Small Parts">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_record_choose</bpmn:incoming>
+      <bpmn:outgoing>Flow_choose_count</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Count" name="Count Goods">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_choose_count</bpmn:incoming>
+      <bpmn:outgoing>Flow_count_gw</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_Target" name="Pallet or cart?">
+      <bpmn:incoming>Flow_count_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_pallet</bpmn:outgoing>
+      <bpmn:outgoing>Flow_cart</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_ScanLabel" name="Scan Pallet Label">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_pallet</bpmn:incoming>
+      <bpmn:incoming>Flow_label_refused</bpmn:incoming>
+      <bpmn:outgoing>Flow_label_gw</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_LabelScanned" name="Label scanned?">
+      <bpmn:incoming>Flow_label_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_label_scanned</bpmn:outgoing>
+      <bpmn:outgoing>Flow_cancel</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_CreatePallet" name="Create Pallet from Label">
+      <bpmn:incoming>Flow_label_scanned</bpmn:incoming>
+      <bpmn:outgoing>Flow_create_gw</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_Label" name="Label accepted?">
+      <bpmn:incoming>Flow_create_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_label_ok</bpmn:outgoing>
+      <bpmn:outgoing>Flow_label_refused</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gw_PalletDamaged" name="Goods damaged?">
+      <bpmn:incoming>Flow_label_ok</bpmn:incoming>
+      <bpmn:outgoing>Flow_pallet_not_damaged</bpmn:outgoing>
+      <bpmn:outgoing>Flow_pallet_damaged</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_PhotoPallet" name="Photograph Damage">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_pallet_damaged</bpmn:incoming>
+      <bpmn:outgoing>Flow_pallet_photographed</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_Book" name="Book Goods onto Pallet">
+      <bpmn:incoming>Flow_pallet_not_damaged</bpmn:incoming>
+      <bpmn:incoming>Flow_pallet_photographed</bpmn:incoming>
+      <bpmn:outgoing>Flow_book_gw</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_Booked" name="Goods booked onto pallet?">
+      <bpmn:incoming>Flow_book_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_booked</bpmn:outgoing>
+      <bpmn:outgoing>Flow_failed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Resolve" name="Resolve Failed Pallet Booking">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_failed</bpmn:incoming>
+      <bpmn:outgoing>Flow_resolve_gw</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_Retry" name="Pallet booked on retry?">
+      <bpmn:incoming>Flow_resolve_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_retry_ok</bpmn:outgoing>
+      <bpmn:outgoing>Flow_handed</bpmn:outgoing>
+      <bpmn:outgoing>Flow_resolve_end</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_Hand" name="Hand Pallet Booking to Office">
+      <bpmn:incoming>Flow_handed</bpmn:incoming>
+      <bpmn:outgoing>Flow_hand_next</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_ScanCart" name="Scan Cart">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_cart</bpmn:incoming>
+      <bpmn:outgoing>Flow_cart_damage_gw</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_CartDamaged" name="Goods damaged?">
+      <bpmn:incoming>Flow_cart_damage_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_cart_not_damaged</bpmn:outgoing>
+      <bpmn:outgoing>Flow_cart_damaged</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_PhotoCart" name="Photograph Damage">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_cart_damaged</bpmn:incoming>
+      <bpmn:outgoing>Flow_cart_photographed</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_BookCart" name="Book Goods onto Cart">
+      <bpmn:incoming>Flow_cart_not_damaged</bpmn:incoming>
+      <bpmn:incoming>Flow_cart_photographed</bpmn:incoming>
+      <bpmn:outgoing>Flow_cartbook_gw</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_CartBooked" name="Goods booked onto cart?">
+      <bpmn:incoming>Flow_cartbook_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_cart_booked</bpmn:outgoing>
+      <bpmn:outgoing>Flow_cart_failed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_ResolveCart" name="Resolve Failed Cart Booking">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_cart_failed</bpmn:incoming>
+      <bpmn:outgoing>Flow_cartresolve_gw</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gw_CartRetry" name="Cart booked on retry?">
+      <bpmn:incoming>Flow_cartresolve_gw</bpmn:incoming>
+      <bpmn:outgoing>Flow_cartretry_ok</bpmn:outgoing>
+      <bpmn:outgoing>Flow_cart_handed</bpmn:outgoing>
+      <bpmn:outgoing>Flow_cartresolve_end</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_HandCart" name="Hand Cart Booking to Office">
+      <bpmn:incoming>Flow_cart_handed</bpmn:incoming>
+      <bpmn:outgoing>Flow_carthand_next</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Limit" name="Booking Limit Reached">
+      <bpmn:incoming>Flow_limit</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_AnnouncementClosed" name="Announcement Closed">
+      <bpmn:incoming>Flow_closed_done</bpmn:incoming>
+      <bpmn:incoming>Flow_resolve_end</bpmn:incoming>
+      <bpmn:incoming>Flow_cartresolve_end</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_start" sourceRef="Start_PlaceScanned" targetRef="Task_FindReleased" />
+    <bpmn:sequenceFlow id="Flow_findreleased_gw" sourceRef="Task_FindReleased" targetRef="Gw_OneReleased" />
+    <bpmn:sequenceFlow id="Flow_one_released" name="yes" sourceRef="Gw_OneReleased" targetRef="Task_ScanItem" />
+    <bpmn:sequenceFlow id="Flow_choose_announcement" name="no, none or several" sourceRef="Gw_OneReleased" targetRef="Task_ChooseAnnouncement" />
+    <bpmn:sequenceFlow id="Flow_chosen_gw" sourceRef="Task_ChooseAnnouncement" targetRef="Gw_Chosen" />
+    <bpmn:sequenceFlow id="Flow_announcement_chosen" name="yes" sourceRef="Gw_Chosen" targetRef="Task_ScanItem" />
+    <bpmn:sequenceFlow id="Flow_reload_released" name="no, reload" sourceRef="Gw_Chosen" targetRef="Task_FindReleased" />
+    <bpmn:sequenceFlow id="Flow_choose_done" name="no, done" sourceRef="Gw_Chosen" targetRef="End_Finished" />
+    <bpmn:sequenceFlow id="Flow_scan_gw" sourceRef="Task_ScanItem" targetRef="Gw_Scan" />
+    <bpmn:sequenceFlow id="Flow_scanned" name="yes" sourceRef="Gw_Scan" targetRef="Task_FindItem" />
+    <bpmn:sequenceFlow id="Flow_done" name="no, done" sourceRef="Gw_Scan" targetRef="End_Finished" />
+    <bpmn:sequenceFlow id="Flow_finditem_gw" sourceRef="Task_FindItem" targetRef="Gw_Known" />
+    <bpmn:sequenceFlow id="Flow_known" name="yes" sourceRef="Gw_Known" targetRef="Task_LoadFigures" />
+    <bpmn:sequenceFlow id="Flow_unknown" name="no, unknown or ambiguous EAN" sourceRef="Gw_Known" targetRef="Task_ScanItem" />
+    <bpmn:sequenceFlow id="Flow_figures_gw" sourceRef="Task_LoadFigures" targetRef="Gw_Released" />
+    <bpmn:sequenceFlow id="Flow_released" name="yes" sourceRef="Gw_Released" targetRef="Task_Measure" />
+    <bpmn:sequenceFlow id="Flow_not_released" name="no, closed meanwhile" sourceRef="Gw_Released" targetRef="Task_ScanItem" />
+    <bpmn:sequenceFlow id="Flow_measure_record" sourceRef="Task_Measure" targetRef="Task_RecordDims" />
+    <bpmn:sequenceFlow id="Flow_record_choose" sourceRef="Task_RecordDims" targetRef="Task_ChooseTarget" />
+    <bpmn:sequenceFlow id="Flow_choose_count" sourceRef="Task_ChooseTarget" targetRef="Task_Count" />
+    <bpmn:sequenceFlow id="Flow_count_gw" sourceRef="Task_Count" targetRef="Gw_Target" />
+    <bpmn:sequenceFlow id="Flow_pallet" name="pallet" sourceRef="Gw_Target" targetRef="Task_ScanLabel" />
+    <bpmn:sequenceFlow id="Flow_cart" name="cart" sourceRef="Gw_Target" targetRef="Task_ScanCart" />
+    <bpmn:sequenceFlow id="Flow_label_gw" sourceRef="Task_ScanLabel" targetRef="Gw_LabelScanned" />
+    <bpmn:sequenceFlow id="Flow_label_scanned" name="yes" sourceRef="Gw_LabelScanned" targetRef="Task_CreatePallet" />
+    <bpmn:sequenceFlow id="Flow_cancel" name="no, pallet cancelled" sourceRef="Gw_LabelScanned" targetRef="Task_ScanItem" />
+    <bpmn:sequenceFlow id="Flow_create_gw" sourceRef="Task_CreatePallet" targetRef="Gw_Label" />
+    <bpmn:sequenceFlow id="Flow_label_ok" name="yes" sourceRef="Gw_Label" targetRef="Gw_PalletDamaged" />
+    <bpmn:sequenceFlow id="Flow_pallet_not_damaged" name="no" sourceRef="Gw_PalletDamaged" targetRef="Task_Book" />
+    <bpmn:sequenceFlow id="Flow_pallet_damaged" name="yes" sourceRef="Gw_PalletDamaged" targetRef="Task_PhotoPallet" />
+    <bpmn:sequenceFlow id="Flow_pallet_photographed" sourceRef="Task_PhotoPallet" targetRef="Task_Book" />
+    <bpmn:sequenceFlow id="Flow_label_refused" name="no, label refused" sourceRef="Gw_Label" targetRef="Task_ScanLabel" />
+    <bpmn:sequenceFlow id="Flow_book_gw" sourceRef="Task_Book" targetRef="Gw_Booked" />
+    <bpmn:sequenceFlow id="Flow_booked" name="yes, pallet booked" sourceRef="Gw_Booked" targetRef="Task_ScanItem" />
+    <bpmn:sequenceFlow id="Flow_failed" name="no, booking failed" sourceRef="Gw_Booked" targetRef="Task_Resolve" />
+    <bpmn:sequenceFlow id="Flow_resolve_gw" sourceRef="Task_Resolve" targetRef="Gw_Retry" />
+    <bpmn:sequenceFlow id="Flow_retry_ok" name="yes, pallet booked on retry" sourceRef="Gw_Retry" targetRef="Task_ScanItem" />
+    <bpmn:sequenceFlow id="Flow_handed" name="no, handed to the office" sourceRef="Gw_Retry" targetRef="Task_Hand" />
+    <bpmn:sequenceFlow id="Flow_hand_next" name="pallet booking handed to the office" sourceRef="Task_Hand" targetRef="Task_ScanItem" />
+    <bpmn:sequenceFlow id="Flow_cart_damage_gw" sourceRef="Task_ScanCart" targetRef="Gw_CartDamaged" />
+    <bpmn:sequenceFlow id="Flow_cart_not_damaged" name="no" sourceRef="Gw_CartDamaged" targetRef="Task_BookCart" />
+    <bpmn:sequenceFlow id="Flow_cart_damaged" name="yes" sourceRef="Gw_CartDamaged" targetRef="Task_PhotoCart" />
+    <bpmn:sequenceFlow id="Flow_cart_photographed" sourceRef="Task_PhotoCart" targetRef="Task_BookCart" />
+    <bpmn:sequenceFlow id="Flow_cartbook_gw" sourceRef="Task_BookCart" targetRef="Gw_CartBooked" />
+    <bpmn:sequenceFlow id="Flow_cart_booked" name="yes, goods booked onto cart" sourceRef="Gw_CartBooked" targetRef="Task_ScanItem" />
+    <bpmn:sequenceFlow id="Flow_cart_failed" name="no, booking failed" sourceRef="Gw_CartBooked" targetRef="Task_ResolveCart" />
+    <bpmn:sequenceFlow id="Flow_cartresolve_gw" sourceRef="Task_ResolveCart" targetRef="Gw_CartRetry" />
+    <bpmn:sequenceFlow id="Flow_cartretry_ok" name="yes, goods booked onto cart on retry" sourceRef="Gw_CartRetry" targetRef="Task_ScanItem" />
+    <bpmn:sequenceFlow id="Flow_cart_handed" name="no, handed to the office" sourceRef="Gw_CartRetry" targetRef="Task_HandCart" />
+    <bpmn:sequenceFlow id="Flow_carthand_next" name="cart booking handed to the office" sourceRef="Task_HandCart" targetRef="Task_ScanItem" />
+    <bpmn:sequenceFlow id="Flow_limit" name="no, 200 bookings reached" sourceRef="Gw_Scan" targetRef="End_Limit" />
+    <bpmn:sequenceFlow id="Flow_closed_done" name="no, announcement closed" sourceRef="Gw_Scan" targetRef="End_AnnouncementClosed" />
+    <bpmn:sequenceFlow id="Flow_resolve_end" name="no, run ended" sourceRef="Gw_Retry" targetRef="End_AnnouncementClosed" />
+    <bpmn:sequenceFlow id="Flow_cartresolve_end" name="no, run ended" sourceRef="Gw_CartRetry" targetRef="End_AnnouncementClosed" />
+    <bpmn:textAnnotation id="Anno_ChooseAnnouncement">
+      <bpmn:text>ID: ChooseAnnouncement</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_ChooseAnnouncement" associationDirection="None" sourceRef="Task_ChooseAnnouncement" targetRef="Anno_ChooseAnnouncement" />
+    <bpmn:textAnnotation id="Anno_ScanItem">
+      <bpmn:text>ID: ScanItem</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_ScanItem" associationDirection="None" sourceRef="Task_ScanItem" targetRef="Anno_ScanItem" />
+    <bpmn:textAnnotation id="Anno_Measure">
+      <bpmn:text>ID: MeasureItem</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_Measure" associationDirection="None" sourceRef="Task_Measure" targetRef="Anno_Measure" />
+    <bpmn:textAnnotation id="Anno_ChooseTarget">
+      <bpmn:text>ID: ChooseTarget</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_ChooseTarget" associationDirection="None" sourceRef="Task_ChooseTarget" targetRef="Anno_ChooseTarget" />
+    <bpmn:textAnnotation id="Anno_Count">
+      <bpmn:text>ID: CountGoods</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_Count" associationDirection="None" sourceRef="Task_Count" targetRef="Anno_Count" />
+    <bpmn:textAnnotation id="Anno_PhotoPallet">
+      <bpmn:text>ID: PhotographDamage</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_PhotoPallet" associationDirection="None" sourceRef="Task_PhotoPallet" targetRef="Anno_PhotoPallet" />
+    <bpmn:textAnnotation id="Anno_PhotoCart">
+      <bpmn:text>ID: PhotographDamage</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_PhotoCart" associationDirection="None" sourceRef="Task_PhotoCart" targetRef="Anno_PhotoCart" />
+    <bpmn:textAnnotation id="Anno_ScanLabel">
+      <bpmn:text>ID: ScanPalletLabel</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_ScanLabel" associationDirection="None" sourceRef="Task_ScanLabel" targetRef="Anno_ScanLabel" />
+    <bpmn:textAnnotation id="Anno_Resolve">
+      <bpmn:text>ID: ResolveFailedPalletBooking</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_Resolve" associationDirection="None" sourceRef="Task_Resolve" targetRef="Anno_Resolve" />
+    <bpmn:textAnnotation id="Anno_ScanCart">
+      <bpmn:text>ID: ScanCart</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_ScanCart" associationDirection="None" sourceRef="Task_ScanCart" targetRef="Anno_ScanCart" />
+    <bpmn:textAnnotation id="Anno_ResolveCart">
+      <bpmn:text>ID: ResolveFailedCartBooking</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_ResolveCart" associationDirection="None" sourceRef="Task_ResolveCart" targetRef="Anno_ResolveCart" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_BookGoods">
+      <bpmndi:BPMNShape id="Start_PlaceScanned_di" bpmnElement="Start_PlaceScanned">
+        <dc:Bounds x="65" y="276" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="50" y="319" width="65" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FindReleased_di" bpmnElement="Task_FindReleased">
+        <dc:Bounds x="193" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_OneReleased_di" bpmnElement="Gw_OneReleased" isMarkerVisible="true">
+        <dc:Bounds x="378" y="269" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="366" y="222" width="73" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ChooseAnnouncement_di" bpmnElement="Task_ChooseAnnouncement">
+        <dc:Bounds x="513" y="456" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Chosen_di" bpmnElement="Gw_Chosen" isMarkerVisible="true">
+        <dc:Bounds x="698" y="471" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="616" y="450" width="74" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ScanItem_di" bpmnElement="Task_ScanItem">
+        <dc:Bounds x="673" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Scan_di" bpmnElement="Gw_Scan" isMarkerVisible="true">
+        <dc:Bounds x="858" y="269" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="859" y="235" width="48" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Finished_di" bpmnElement="End_Finished">
+        <dc:Bounds x="1025" y="478" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1000" y="521" width="85" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FindItem_di" bpmnElement="Task_FindItem">
+        <dc:Bounds x="993" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Known_di" bpmnElement="Gw_Known" isMarkerVisible="true">
+        <dc:Bounds x="1178" y="269" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1171" y="326" width="63" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_LoadFigures_di" bpmnElement="Task_LoadFigures">
+        <dc:Bounds x="1313" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Released_di" bpmnElement="Gw_Released" isMarkerVisible="true">
+        <dc:Bounds x="1498" y="269" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1486" y="326" width="74" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Measure_di" bpmnElement="Task_Measure">
+        <dc:Bounds x="1633" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RecordDims_di" bpmnElement="Task_RecordDims">
+        <dc:Bounds x="1793" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ChooseTarget_di" bpmnElement="Task_ChooseTarget">
+        <dc:Bounds x="1953" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Count_di" bpmnElement="Task_Count">
+        <dc:Bounds x="2113" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Target_di" bpmnElement="Gw_Target" isMarkerVisible="true">
+        <dc:Bounds x="2298" y="269" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2289" y="248" width="68" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ScanLabel_di" bpmnElement="Task_ScanLabel">
+        <dc:Bounds x="2433" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_LabelScanned_di" bpmnElement="Gw_LabelScanned" isMarkerVisible="true">
+        <dc:Bounds x="2618" y="269" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2604" y="326" width="78" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CreatePallet_di" bpmnElement="Task_CreatePallet">
+        <dc:Bounds x="2753" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Label_di" bpmnElement="Gw_Label" isMarkerVisible="true">
+        <dc:Bounds x="2938" y="269" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2922" y="326" width="81" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_PalletDamaged_di" bpmnElement="Gw_PalletDamaged" isMarkerVisible="true">
+        <dc:Bounds x="3098" y="269" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3079" y="248" width="88" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PhotoPallet_di" bpmnElement="Task_PhotoPallet">
+        <dc:Bounds x="3233" y="456" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Book_di" bpmnElement="Task_Book">
+        <dc:Bounds x="3393" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Booked_di" bpmnElement="Gw_Booked" isMarkerVisible="true">
+        <dc:Bounds x="3578" y="269" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3567" y="326" width="72" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Resolve_di" bpmnElement="Task_Resolve">
+        <dc:Bounds x="3873" y="254" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Retry_di" bpmnElement="Gw_Retry" isMarkerVisible="true">
+        <dc:Bounds x="4058" y="269" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3975" y="248" width="82" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Hand_di" bpmnElement="Task_Hand">
+        <dc:Bounds x="3873" y="50" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ScanCart_di" bpmnElement="Task_ScanCart">
+        <dc:Bounds x="2433" y="660" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_CartDamaged_di" bpmnElement="Gw_CartDamaged" isMarkerVisible="true">
+        <dc:Bounds x="2618" y="675" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2599" y="654" width="88" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PhotoCart_di" bpmnElement="Task_PhotoCart">
+        <dc:Bounds x="2753" y="821" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_BookCart_di" bpmnElement="Task_BookCart">
+        <dc:Bounds x="2913" y="660" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_CartBooked_di" bpmnElement="Gw_CartBooked" isMarkerVisible="true">
+        <dc:Bounds x="3098" y="675" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3087" y="641" width="72" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ResolveCart_di" bpmnElement="Task_ResolveCart">
+        <dc:Bounds x="3393" y="660" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_CartRetry_di" bpmnElement="Gw_CartRetry" isMarkerVisible="true">
+        <dc:Bounds x="3578" y="675" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3501" y="654" width="76" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_HandCart_di" bpmnElement="Task_HandCart">
+        <dc:Bounds x="3873" y="660" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Limit_di" bpmnElement="End_Limit">
+        <dc:Bounds x="1025" y="682" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1009" y="725" width="67" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_AnnouncementClosed_di" bpmnElement="End_AnnouncementClosed">
+        <dc:Bounds x="4385" y="276" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4366" y="242" width="74" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Anno_ChooseAnnouncement_di" bpmnElement="Anno_ChooseAnnouncement">
+        <dc:Bounds x="483" y="417" width="159" height="25" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Anno_ScanItem_di" bpmnElement="Anno_ScanItem">
+        <dc:Bounds x="733" y="215" width="87" height="25" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Anno_Measure_di" bpmnElement="Anno_Measure">
+        <dc:Bounds x="1629" y="215" width="107" height="25" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Anno_ChooseTarget_di" bpmnElement="Anno_ChooseTarget">
+        <dc:Bounds x="1946" y="215" width="113" height="25" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Anno_Count_di" bpmnElement="Anno_Count">
+        <dc:Bounds x="2110" y="215" width="104" height="25" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Anno_PhotoPallet_di" bpmnElement="Anno_PhotoPallet">
+        <dc:Bounds x="3210" y="417" width="144" height="25" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Anno_PhotoCart_di" bpmnElement="Anno_PhotoCart">
+        <dc:Bounds x="2730" y="782" width="144" height="25" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Anno_ScanLabel_di" bpmnElement="Anno_ScanLabel">
+        <dc:Bounds x="2501" y="215" width="123" height="25" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Anno_Resolve_di" bpmnElement="Anno_Resolve">
+        <dc:Bounds x="3839" y="200" width="167" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Anno_ScanCart_di" bpmnElement="Anno_ScanCart">
+        <dc:Bounds x="2439" y="621" width="87" height="25" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Anno_ResolveCart_di" bpmnElement="Anno_ResolveCart">
+        <dc:Bounds x="3362" y="606" width="160" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_start_di" bpmnElement="Flow_start">
+        <di:waypoint x="101" y="294" />
+        <di:waypoint x="193" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_findreleased_gw_di" bpmnElement="Flow_findreleased_gw">
+        <di:waypoint x="293" y="294" />
+        <di:waypoint x="378" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_one_released_di" bpmnElement="Flow_one_released">
+        <di:waypoint x="428" y="294" />
+        <di:waypoint x="673" y="294" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="436" y="275" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_choose_announcement_di" bpmnElement="Flow_choose_announcement">
+        <di:waypoint x="403" y="319" />
+        <di:waypoint x="403" y="496" />
+        <di:waypoint x="513" y="496" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="411" y="324" width="56" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_chosen_gw_di" bpmnElement="Flow_chosen_gw">
+        <di:waypoint x="613" y="496" />
+        <di:waypoint x="698" y="496" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_announcement_chosen_di" bpmnElement="Flow_announcement_chosen">
+        <di:waypoint x="723" y="471" />
+        <di:waypoint x="723" y="334" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="731" y="452" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_reload_released_di" bpmnElement="Flow_reload_released">
+        <di:waypoint x="723" y="521" />
+        <di:waypoint x="723" y="588" />
+        <di:waypoint x="243" y="588" />
+        <di:waypoint x="243" y="334" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="731" y="526" width="49" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_choose_done_di" bpmnElement="Flow_choose_done">
+        <di:waypoint x="748" y="496" />
+        <di:waypoint x="1025" y="496" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="812" y="477" width="43" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_scan_gw_di" bpmnElement="Flow_scan_gw">
+        <di:waypoint x="773" y="294" />
+        <di:waypoint x="858" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_scanned_di" bpmnElement="Flow_scanned">
+        <di:waypoint x="908" y="294" />
+        <di:waypoint x="993" y="294" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="916" y="275" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_done_di" bpmnElement="Flow_done">
+        <di:waypoint x="883" y="319" />
+        <di:waypoint x="883" y="496" />
+        <di:waypoint x="1025" y="496" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="891" y="477" width="43" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_finditem_gw_di" bpmnElement="Flow_finditem_gw">
+        <di:waypoint x="1093" y="294" />
+        <di:waypoint x="1178" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_known_di" bpmnElement="Flow_known">
+        <di:waypoint x="1228" y="294" />
+        <di:waypoint x="1313" y="294" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1236" y="275" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_unknown_di" bpmnElement="Flow_unknown">
+        <di:waypoint x="1203" y="269" />
+        <di:waypoint x="1203" y="158" />
+        <di:waypoint x="723" y="158" />
+        <di:waypoint x="723" y="254" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1211" y="237" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_figures_gw_di" bpmnElement="Flow_figures_gw">
+        <di:waypoint x="1413" y="294" />
+        <di:waypoint x="1498" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_released_di" bpmnElement="Flow_released">
+        <di:waypoint x="1548" y="294" />
+        <di:waypoint x="1633" y="294" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1556" y="275" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_not_released_di" bpmnElement="Flow_not_released">
+        <di:waypoint x="1523" y="269" />
+        <di:waypoint x="1523" y="158" />
+        <di:waypoint x="723" y="158" />
+        <di:waypoint x="723" y="254" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1531" y="237" width="53" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_measure_record_di" bpmnElement="Flow_measure_record">
+        <di:waypoint x="1733" y="294" />
+        <di:waypoint x="1793" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_record_choose_di" bpmnElement="Flow_record_choose">
+        <di:waypoint x="1893" y="294" />
+        <di:waypoint x="1953" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_choose_count_di" bpmnElement="Flow_choose_count">
+        <di:waypoint x="2053" y="294" />
+        <di:waypoint x="2113" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_count_gw_di" bpmnElement="Flow_count_gw">
+        <di:waypoint x="2213" y="294" />
+        <di:waypoint x="2298" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_pallet_di" bpmnElement="Flow_pallet">
+        <di:waypoint x="2348" y="294" />
+        <di:waypoint x="2433" y="294" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2356" y="275" width="27" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cart_di" bpmnElement="Flow_cart">
+        <di:waypoint x="2323" y="319" />
+        <di:waypoint x="2323" y="700" />
+        <di:waypoint x="2433" y="700" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2331" y="324" width="19" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_label_gw_di" bpmnElement="Flow_label_gw">
+        <di:waypoint x="2533" y="294" />
+        <di:waypoint x="2618" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_label_scanned_di" bpmnElement="Flow_label_scanned">
+        <di:waypoint x="2668" y="294" />
+        <di:waypoint x="2753" y="294" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2676" y="275" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cancel_di" bpmnElement="Flow_cancel">
+        <di:waypoint x="2643" y="269" />
+        <di:waypoint x="2643" y="158" />
+        <di:waypoint x="723" y="158" />
+        <di:waypoint x="723" y="254" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2651" y="237" width="47" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_create_gw_di" bpmnElement="Flow_create_gw">
+        <di:waypoint x="2853" y="294" />
+        <di:waypoint x="2938" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_label_ok_di" bpmnElement="Flow_label_ok">
+        <di:waypoint x="2988" y="294" />
+        <di:waypoint x="3098" y="294" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2996" y="275" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_pallet_not_damaged_di" bpmnElement="Flow_pallet_not_damaged">
+        <di:waypoint x="3148" y="294" />
+        <di:waypoint x="3393" y="294" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3156" y="275" width="13" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_pallet_damaged_di" bpmnElement="Flow_pallet_damaged">
+        <di:waypoint x="3123" y="319" />
+        <di:waypoint x="3123" y="496" />
+        <di:waypoint x="3233" y="496" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3131" y="324" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_pallet_photographed_di" bpmnElement="Flow_pallet_photographed">
+        <di:waypoint x="3333" y="496" />
+        <di:waypoint x="3443" y="496" />
+        <di:waypoint x="3443" y="334" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_label_refused_di" bpmnElement="Flow_label_refused">
+        <di:waypoint x="2963" y="269" />
+        <di:waypoint x="2963" y="182" />
+        <di:waypoint x="2483" y="182" />
+        <di:waypoint x="2483" y="254" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2971" y="250" width="82" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_book_gw_di" bpmnElement="Flow_book_gw">
+        <di:waypoint x="3493" y="294" />
+        <di:waypoint x="3578" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_booked_di" bpmnElement="Flow_booked">
+        <di:waypoint x="3603" y="269" />
+        <di:waypoint x="3603" y="158" />
+        <di:waypoint x="723" y="158" />
+        <di:waypoint x="723" y="254" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3611" y="250" width="89" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_failed_di" bpmnElement="Flow_failed">
+        <di:waypoint x="3628" y="294" />
+        <di:waypoint x="3873" y="294" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3636" y="275" width="87" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_resolve_gw_di" bpmnElement="Flow_resolve_gw">
+        <di:waypoint x="3973" y="294" />
+        <di:waypoint x="4058" y="294" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_retry_ok_di" bpmnElement="Flow_retry_ok">
+        <di:waypoint x="4083" y="319" />
+        <di:waypoint x="4083" y="943" />
+        <di:waypoint x="803" y="943" />
+        <di:waypoint x="803" y="402" />
+        <di:waypoint x="723" y="402" />
+        <di:waypoint x="723" y="334" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4091" y="324" width="89" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_handed_di" bpmnElement="Flow_handed">
+        <di:waypoint x="4083" y="269" />
+        <di:waypoint x="4083" y="90" />
+        <di:waypoint x="3973" y="90" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4091" y="237" width="86" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_hand_next_di" bpmnElement="Flow_hand_next">
+        <di:waypoint x="3923" y="130" />
+        <di:waypoint x="3923" y="158" />
+        <di:waypoint x="723" y="158" />
+        <di:waypoint x="723" y="254" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3931" y="135" width="68" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cart_damage_gw_di" bpmnElement="Flow_cart_damage_gw">
+        <di:waypoint x="2533" y="700" />
+        <di:waypoint x="2618" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cart_not_damaged_di" bpmnElement="Flow_cart_not_damaged">
+        <di:waypoint x="2668" y="700" />
+        <di:waypoint x="2913" y="700" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2676" y="681" width="13" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cart_damaged_di" bpmnElement="Flow_cart_damaged">
+        <di:waypoint x="2643" y="725" />
+        <di:waypoint x="2643" y="861" />
+        <di:waypoint x="2753" y="861" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2651" y="730" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cart_photographed_di" bpmnElement="Flow_cart_photographed">
+        <di:waypoint x="2853" y="861" />
+        <di:waypoint x="2963" y="861" />
+        <di:waypoint x="2963" y="740" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cartbook_gw_di" bpmnElement="Flow_cartbook_gw">
+        <di:waypoint x="3013" y="700" />
+        <di:waypoint x="3098" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cart_booked_di" bpmnElement="Flow_cart_booked">
+        <di:waypoint x="3123" y="725" />
+        <di:waypoint x="3123" y="943" />
+        <di:waypoint x="803" y="943" />
+        <di:waypoint x="803" y="402" />
+        <di:waypoint x="723" y="402" />
+        <di:waypoint x="723" y="334" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3131" y="730" width="82" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cart_failed_di" bpmnElement="Flow_cart_failed">
+        <di:waypoint x="3148" y="700" />
+        <di:waypoint x="3393" y="700" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3156" y="681" width="87" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cartresolve_gw_di" bpmnElement="Flow_cartresolve_gw">
+        <di:waypoint x="3493" y="700" />
+        <di:waypoint x="3578" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cartretry_ok_di" bpmnElement="Flow_cartretry_ok">
+        <di:waypoint x="3603" y="725" />
+        <di:waypoint x="3603" y="943" />
+        <di:waypoint x="803" y="943" />
+        <di:waypoint x="803" y="402" />
+        <di:waypoint x="723" y="402" />
+        <di:waypoint x="723" y="334" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3611" y="730" width="82" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cart_handed_di" bpmnElement="Flow_cart_handed">
+        <di:waypoint x="3628" y="700" />
+        <di:waypoint x="3873" y="700" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3636" y="668" width="86" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_carthand_next_di" bpmnElement="Flow_carthand_next">
+        <di:waypoint x="3923" y="740" />
+        <di:waypoint x="3923" y="943" />
+        <di:waypoint x="803" y="943" />
+        <di:waypoint x="803" y="402" />
+        <di:waypoint x="723" y="402" />
+        <di:waypoint x="723" y="334" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3931" y="745" width="68" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_limit_di" bpmnElement="Flow_limit">
+        <di:waypoint x="883" y="319" />
+        <di:waypoint x="883" y="700" />
+        <di:waypoint x="1025" y="700" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="891" y="668" width="84" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_closed_done_di" bpmnElement="Flow_closed_done">
+        <di:waypoint x="883" y="319" />
+        <di:waypoint x="883" y="919" />
+        <di:waypoint x="4403" y="919" />
+        <di:waypoint x="4403" y="312" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="891" y="874" width="73" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_resolve_end_di" bpmnElement="Flow_resolve_end">
+        <di:waypoint x="4108" y="294" />
+        <di:waypoint x="4385" y="294" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4116" y="275" width="68" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cartresolve_end_di" bpmnElement="Flow_cartresolve_end">
+        <di:waypoint x="3603" y="675" />
+        <di:waypoint x="3603" y="399" />
+        <di:waypoint x="4403" y="399" />
+        <di:waypoint x="4403" y="312" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3611" y="642" width="68" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_ChooseAnnouncement_di" bpmnElement="Assoc_ChooseAnnouncement">
+        <di:waypoint x="563" y="456" />
+        <di:waypoint x="563" y="442" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_ScanItem_di" bpmnElement="Assoc_ScanItem">
+        <di:waypoint x="755" y="254" />
+        <di:waypoint x="766" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_Measure_di" bpmnElement="Assoc_Measure">
+        <di:waypoint x="1683" y="254" />
+        <di:waypoint x="1683" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_ChooseTarget_di" bpmnElement="Assoc_ChooseTarget">
+        <di:waypoint x="2003" y="254" />
+        <di:waypoint x="2003" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_Count_di" bpmnElement="Assoc_Count">
+        <di:waypoint x="2163" y="254" />
+        <di:waypoint x="2163" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_PhotoPallet_di" bpmnElement="Assoc_PhotoPallet">
+        <di:waypoint x="3283" y="456" />
+        <di:waypoint x="3283" y="442" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_PhotoCart_di" bpmnElement="Assoc_PhotoCart">
+        <di:waypoint x="2803" y="821" />
+        <di:waypoint x="2803" y="807" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_ScanLabel_di" bpmnElement="Assoc_ScanLabel">
+        <di:waypoint x="2531" y="254" />
+        <di:waypoint x="2547" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_Resolve_di" bpmnElement="Assoc_Resolve">
+        <di:waypoint x="3923" y="254" />
+        <di:waypoint x="3923" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_ScanCart_di" bpmnElement="Assoc_ScanCart">
+        <di:waypoint x="2483" y="660" />
+        <di:waypoint x="2483" y="646" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_ResolveCart_di" bpmnElement="Assoc_ResolveCart">
+        <di:waypoint x="3443" y="660" />
+        <di:waypoint x="3443" y="646" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

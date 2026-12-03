@@ -122,6 +122,54 @@ func Validate(p *model.Process, g *graph.Graph, res *Result) []string {
 		}
 	}
 
+	// Sequence flows keep clear (rules 7 and 13): no line crosses a flow
+	// label; a line passing a shape it does not connect, or any node's
+	// external label, stays SlotStep away; and a line that turns runs at
+	// least MinRun off its source and into its target.
+	var flowIDs []string
+	for _, sc := range scopes {
+		for _, fl := range sc.Flows {
+			flowIDs = append(flowIDs, fl.ID)
+		}
+	}
+	sort.Strings(flowIDs)
+	for _, eid := range flowIDs {
+		pts := res.Edges[eid]
+		skip := edgeEndpoints(scopes, eid)
+		owner := ownerOf[eid]
+		for i := 0; i+1 < len(pts); i++ {
+			a, b := pts[i], pts[i+1]
+			for _, lid := range edgeLabelIDs {
+				if segIntersectsRect(a, b, res.EdgeLabels[lid].Grow(-0.5)) {
+					out = append(out, fmt.Sprintf("edge %s crosses the label of %s", eid, lid))
+				}
+			}
+			for _, lid := range sortedKeys(res.Labels) {
+				if segIntersectsRect(a, b, res.Labels[lid].Grow(SlotStep-0.5)) {
+					out = append(out, fmt.Sprintf("edge %s passes within %.0fpx of the label of %s", eid, SlotStep, lid))
+				}
+			}
+			for _, sid := range ids {
+				if skip[sid] || sid == owner {
+					continue
+				}
+				if !isScopedNode(scopes, sid) {
+					continue // annotations are placed around the lines
+				}
+				if segIntersectsRect(a, b, res.Shapes[sid].Grow(SlotStep-0.5)) {
+					out = append(out, fmt.Sprintf("edge %s passes within %.0fpx of shape %s", eid, SlotStep, sid))
+				}
+			}
+		}
+		if n := len(pts); n >= 3 {
+			for _, s := range [][2]Point{{pts[0], pts[1]}, {pts[n-2], pts[n-1]}} {
+				if l := math.Abs(s[1].X-s[0].X) + math.Abs(s[1].Y-s[0].Y); l < MinRun-0.5 {
+					out = append(out, fmt.Sprintf("edge %s has a %.0fpx run at %v, shorter than %.0f", eid, l, s[0], MinRun))
+				}
+			}
+		}
+	}
+
 	// Declared merges (rule M2): a follower must genuinely lie on its
 	// trunk's final run, not merely end near it. This is what keeps the
 	// merge honest — an accidental pileup would fail here.
@@ -200,12 +248,19 @@ func scopeList(p *model.Process) []*model.Process {
 
 // CountCrossings counts transversal crossings between sequence flow segments
 // (associations excluded; touching endpoints and collinear overlaps do not
-// count).
-// CountCrossings counts forbidden edge crossings. Way-back edges occupy
-// dedicated lines below their rows on which crossings are explicitly
-// allowed, so any pair involving a back edge is skipped; the nesting of
-// way-back lines is guarded by geometry assertions instead.
+// count), skipping every pair that involves a way-back edge. Crossings on
+// way-back lines are counted by CountAllCrossings.
 func CountCrossings(p *model.Process, res *Result) int {
+	return countCrossings(p, res, false)
+}
+
+// CountAllCrossings counts every transversal crossing between sequence flow
+// segments, way-back edges included.
+func CountAllCrossings(p *model.Process, res *Result) int {
+	return countCrossings(p, res, true)
+}
+
+func countCrossings(p *model.Process, res *Result, withBack bool) int {
 	type seg struct {
 		a, b Point
 		edge string
@@ -229,8 +284,8 @@ func CountCrossings(p *model.Process, res *Result) int {
 			if segs[i].edge == segs[j].edge {
 				continue
 			}
-			if back[segs[i].edge] || back[segs[j].edge] {
-				continue // crossings on way-back lines are allowed
+			if !withBack && (back[segs[i].edge] || back[segs[j].edge]) {
+				continue
 			}
 			if properCrossing(segs[i].a, segs[i].b, segs[j].a, segs[j].b) {
 				count++
@@ -291,6 +346,17 @@ func edgeEndpoints(scopes []*model.Process, edgeID string) map[string]bool {
 		}
 	}
 	return skip
+}
+
+// isScopedNode reports whether id is a flow node of the process or of one
+// of its sub-processes (rather than an annotation).
+func isScopedNode(scopes []*model.Process, id string) bool {
+	for _, sc := range scopes {
+		if sc.NodeByID[id] != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func samePoint(a, b Point) bool { return sameX(a, b) && sameY(a, b) }

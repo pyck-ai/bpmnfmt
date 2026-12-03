@@ -31,6 +31,7 @@ const (
 	Margin           = 50.0  // outer margin
 	SlotStep         = 14.0  // spacing between dockings on one node side
 	StubLen          = 14.0  // shared stub between a diamond corner and its lanes
+	MinRun           = 28.0  // two SlotSteps: shortest run off a node before a turn, and into one
 	Clearance        = 15.0  // corridor distance to any shape
 	AnnGap           = 14.0  // gap between annotation band and node row
 	ProseGap         = 24.0  // gap below the prose-annotation zone
@@ -42,8 +43,6 @@ const (
 	LabelGap         = 7.0  // node label offset
 	ShortAnnWrap     = 150.0
 	ProseAnnWrap     = 240.0
-	ExtLabelWrap     = 90.0 // external label wrap width (events/gateways)
-	FlowLabelWrap    = 110.0
 	BendBeforeTarget = 25.0 // bend distance for left-side fan-ins
 )
 
